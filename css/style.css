@@ -453,6 +453,14 @@ html[data-theme="dark"] .bt-item.active{ color:var(--olive); }
 .field{ margin-bottom:16px; }
 .field label{ display:block; font-family:'Public Sans',sans-serif; font-size:11px; color:var(--ink-soft); margin-bottom:6px; }
 .field input, .field select, .field textarea{ width:100%; padding:11px 13px; border:1px solid var(--line); background:var(--paper); color:var(--ink); font-size:14px; border-radius:2px; font-family:'Public Sans',sans-serif; }
+.password-field{ display:grid; grid-template-columns:minmax(0,1fr) auto; }
+.password-field input{ border-radius:2px 0 0 2px; }
+.password-field .password-toggle{
+  min-width:74px; min-height:44px; padding:0 10px; border:1px solid var(--line); border-left:0;
+  border-radius:0 2px 2px 0; background:var(--paper); color:var(--ink);
+  font-family:'Public Sans',sans-serif; font-size:12px; font-weight:600;
+}
+.password-toggle:hover{ background:var(--paper-card); }
 .field textarea{ resize:vertical; min-height:80px; }
 .field-error{ color:var(--brick); font-size:11.5px; margin-top:5px; font-family:'Public Sans',sans-serif; }
 .auth-submit{ width:100%; background:var(--olive-deep); color:#fff; padding:13px; font-size:14px; font-weight:600; border-radius:2px; margin-top:6px; transition:transform .15s ease; }
