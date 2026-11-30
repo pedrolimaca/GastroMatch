@@ -356,7 +356,7 @@ function renderHelp(){
   const faq = [
     ['Como funciona o GastroMatch?', 'Você escolhe uma receita de um chef ou restaurante verificado, desbloqueia a videoaula e o passo a passo, e pode pedir o kit com os ingredientes porcionados para cozinhar em casa.'],
     ['Posso comprar só a receita, sem o kit?', 'Sim. Em cada receita há três opções: desbloquear a receita, assinar o catálogo completo do chef por R$ 29/mês ou pedir o kit de ingredientes.'],
-    ['Como sei se o kit chega no meu endereço?', 'Cada chef define um raio de entrega entre 1 e 15 km. No pedido você informa o CEP e o sistema confere a distância. Fora do raio, é possível retirar no estabelecimento.'],
+    ['Como sei se o kit chega no meu endereço?', 'Cada chef define um raio de entrega entre 1 e 15 km. No pedido você informa o CEP e, se quiser mais precisão, o número do endereço. O sistema compara a distância em linha reta com o raio. Fora do raio, é possível retirar no estabelecimento.'],
     ['Existe cupom de desconto?', 'Sim, no pagamento você pode informar um cupom válido. Cupons de teste do protótipo: GASTRO10 (10%) e CHEF20 (20%).'],
     ['Posso baixar o vídeo ou a receita?', 'O vídeo é protegido e não permite download. A ficha da receita em PDF pode ser baixada e traz uma marca d\'água com os seus dados.'],
     ['Como me torno um chef parceiro?', 'Crie uma conta de Chef ou Restaurante, envie seu diploma ou CNPJ e aceite o termo sanitário. A curadoria analisa o cadastro em até 48 horas.'],

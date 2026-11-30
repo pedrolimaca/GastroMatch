@@ -10,8 +10,8 @@
 
 const API = (() => {
   const demo = typeof location !== 'undefined' && new URLSearchParams(location.search).get('demo') === '1';
-  const KEY = demo ? 'gm-demo-db-v1' : 'gm-db-v1';
-  const TOKEN = demo ? 'gm-demo-token' : 'gm-token';
+  const KEY = demo ? 'gm-demo-db-taubate-v1' : 'gm-db-v1';
+  const TOKEN = demo ? 'gm-demo-token-taubate' : 'gm-token';
   const { CUPONS, ASSINATURA } = Checkout;
   let db, mem = null, base = (!demo && typeof window !== 'undefined' && window.GM_API_BASE) || null, sbMode = false;
 
@@ -24,7 +24,7 @@ const API = (() => {
     catch(e){ return 'x' + btoa(unescape(encodeURIComponent(s))); }
   }
   function save(){ const s = JSON.stringify(db); try{ localStorage.setItem(KEY, s); }catch(e){ mem = s; } }
-  const distanceKm = (cep, chefId) => GEO.distanceKm(cep, chefId);
+  const distanceKm = GEO.distanceKm;
 
   /* ---------- dados iniciais ---------- */
   async function seed(){
@@ -51,7 +51,7 @@ const API = (() => {
       data.creators.push({id:userId, userId, chefId, raio, tipo:'restaurante', doc:'comprovante-demonstracao.pdf', termo:true, status:'APROVADO'});
       Demo.recipes.forEach(body => {
         const id = 'r' + ++data.seq.recipe;
-        data.recipes.push({id, chefId, status:'publicada', createdAt:today(), videoCredit:'Panelinha · vídeo de referência', ...recipeBody(body)});
+        data.recipes.push({id, chefId, status:'publicada', createdAt:today(), ...recipeBody(body)});
       });
     }
     return data;

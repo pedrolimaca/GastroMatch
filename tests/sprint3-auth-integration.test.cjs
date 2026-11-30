@@ -2,7 +2,6 @@
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
-const GEO = require('../js/geo.js');
 const auth = new URL(process.env.GM_QA_AUTH || 'http://127.0.0.1:3930');
 const rest = new URL(process.env.GM_QA_REST || 'http://127.0.0.1:3931');
 for(const url of [auth,rest]) assert.ok(['localhost','127.0.0.1'].includes(url.hostname), 'Use a pilha de homologação local.');
@@ -74,13 +73,10 @@ const buyerEmail = 'buyer-gm-'+stamp+'@example.org';
   assert.ok((await secondDevice.request('GET','/me')).access.includes(recipe.id));
   console.log('PASS  Recusa, PIX com cupom, acesso ao vídeo e login independente com acesso persistido.');
 
-  let outside;
-  for(let cep=10000000;cep<99999999;cep+=7919){
-    if(GEO.distanceKm(String(cep),recipe.chefId)>5){ outside=String(cep); break; }
-  }
-  assert.ok(outside);
   const kit = {type:'kit',refId:recipe.id,metodo:'pix',termo:true};
-  await assert.rejects(sb.request('POST','/checkout',{...kit,entrega:'entrega',cep:outside}),{status:422});
+  const distant = { ...kit, refId:'tagliatelle-ragu', entrega:'entrega', cep:'12020-050', origin:[-23.02639,-45.55528] };
+  await assert.rejects(sb.request('POST','/checkout',distant),{status:422,message:/fora do raio/});
+  await assert.rejects(sb.request('POST','/checkout',{...kit,entrega:'entrega',cep:'12020-050',origin:distant.origin}),{status:422,message:/validar o endereço/});
   const {order} = await sb.request('POST','/checkout',{...kit,entrega:'retirada',slot:'Retirar no local'});
   assert.equal(order.status,'AGUARDANDO');
   assert.equal(order.kitGuide,'Use o arroz restante em outra refeição.');

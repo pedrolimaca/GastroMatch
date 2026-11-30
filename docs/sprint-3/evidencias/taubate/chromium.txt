@@ -1,0 +1,6 @@
+PASS  Restaurante cadastrado com dados fictícios, bloqueado enquanto pendente e aprovado pelo administrador.
+PASS  Três receitas publicadas com ingredientes, preparo e URLs oficiais do YouTube. Incorporação testada com destino simulado.
+PASS  Visitante se cadastra, volta à receita, simula cartão recusado e libera aula por Pix de R$ 22,41 com GASTRO10.
+PASS  Cartão aprovado libera a assinatura. Kit é pedido por Pix, consta no perfil e o restaurante confirma a retirada.
+PASS  Cardápio de demonstração já vem pronto e não envia dados ao Supabase ou ao SQLite.
+PASS  Taubaté: sem origem não há distância. Número encontrado, CEP, GPS e número inválido tratados. Joinville fica a mais de 480 km.

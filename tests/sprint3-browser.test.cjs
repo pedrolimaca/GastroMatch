@@ -93,13 +93,11 @@ async function api(path, body, token){
     await purchase.waitFor({state:'visible'});
     await page.locator('#kitSlots button').first().click();
     await purchase.waitFor({state:'hidden'});
-    const sample = await page.evaluate(() => {
-      for(let cep = 10000000; cep < 99999999; cep += 7919){
-        if(GEO.distanceKm(String(cep),'torino') > 5) return String(cep);
-      }
-    });
-    assert.ok(sample);
-    await page.locator('#cepInput').fill(sample);
+    await page.route('https://brasilapi.com.br/api/cep/v2/12020050', route => route.fulfill({json:{
+      street:'Rua Duque de Caxias',city:'Taubaté',state:'SP',location:{coordinates:{latitude:'-23.02639',longitude:'-45.55528'}}
+    }}));
+    await page.locator('#cepInput').fill('12020-050');
+    await page.getByRole('button',{name:'Verificar raio',exact:true}).click();
     await page.locator('#geoResult').getByText(/fora do raio/).waitFor();
     assert.equal(await purchase.isVisible(),false);
     await page.locator('#kitSlots [data-pickup]').click();
