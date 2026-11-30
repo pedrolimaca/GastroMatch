@@ -1,0 +1,12 @@
+sequenceDiagram
+  actor V as Visitante
+  participant UI as Catálogo
+  participant API as Camada de dados
+  participant DB as Banco
+  V->>UI: Abre a vitrine
+  UI->>API: Solicita receitas públicas
+  API->>DB: Seleciona publicadas de criadores aprovados
+  API-->>UI: Metadados e criadores
+  V->>UI: Digita termo, escolhe filtros e ordenação
+  UI->>UI: Normaliza termo e combina filtros
+  UI-->>V: Mostra resultados ou aviso de lista vazia

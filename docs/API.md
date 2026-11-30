@@ -34,11 +34,13 @@ Erros: resposta `{ "message": "texto para o usuário" }` com o status HTTP corre
 |---|---|---|---|
 | `GET /recipes` | Público | | `{ recipes[], creators[] }` somente receitas publicadas de criadores aprovados. Fornece `hasVideo` |
 | `GET /recipes/:id/video` | Administrador, criador da receita, comprador ou assinante | | `{ video }`. 401 (sem sessão), 403 (sem acesso), 404 (receita indisponível). |
-| `POST /recipes` | Criador aprovado | `name`, `price` > 0, `minutes` > 0, `restricao`, `categoria`, `desc`, `ingredientes` e `instrucoes` (um por linha), `video`, `img`, `kitPrice`, `draft` | `{ recipe }`. 403 se pendente ou rejeitado, 422 |
+| `POST /recipes` | Criador aprovado | `name`, `price` > 0, `minutes` > 0, `restricao`, `categoria`, `desc`, `ingredientes` e `instrucoes` (um por linha), `video`, `img`, `kitPrice`, `kitPortions`, `kitGuide`, `draft` | `{ recipe }`. 403 se pendente ou rejeitado, 422 |
 | `PATCH /recipes/:id` | Dono da receita | mesmos campos, ou só `status` (`publicada` ou `rascunho`) | `{ recipe }`. 404 se for de outro criador |
 | `DELETE /recipes/:id` | Dono da receita | | `{}`. 404 |
 
 O campo `video` aceita um endereço HTTPS ou texto vazio para remover o link. O dono pode continuar editando receitas com links antigos e substituí-los quando necessário.
+
+Para kit com preço positivo, envie `kitPortions` como texto de uma linha por item (por exemplo, `Arroz | 200 g`) e `kitGuide` com a orientação de aproveitamento. O histórico do pedido inclui `kitGuide` com o texto da compra.
 
 Categorias aceitas: `alta`, `massas`, `carnes`, `brasileiras`, `vegetarianas`, `sobremesas`.
 
@@ -73,7 +75,7 @@ curl -X POST http://localhost:3000/api/checkout -H "Authorization: Bearer $TOKEN
 | Método e rota | Acesso | Corpo | Resposta e erros |
 |---|---|---|---|
 | `GET /posts` | Público | | `{ posts[] }` |
-| `POST /posts` | Logado | `recipeId`, `chefId`, `caption`, `stars` (0 a 5, 0 = só dúvida), `img` | `{ post }`. 401, 422 |
+| `POST /posts` | Cozinheiro com compra da receita ou assinatura do criador | `recipeId`, `caption`, `stars` (inteiro de 0 a 5, zero para dúvida), `img` opcional | `{ post }`. 403 sem acesso, 404 se a receita estiver indisponível e 422 para dados inválidos. O criador é identificado pela receita. |
 | `POST /posts/:id/reply` | Criador aprovado dono do chef | `text` | `{ post }`. 403 se o post for de outro restaurante |
 
 ## Painel do criador

@@ -46,8 +46,8 @@ A suíte padrão exercita as regras na demonstração local e o adaptador Supaba
 
 ## Sprint 3
 
-Veja o [índice de todos os entregáveis](docs/sprint-3/README.md), a [ERS final](docs/ERS.md), a [API](docs/API.md), os [diagramas](docs/diagramas/README.md), o [backlog](docs/BACKLOG.md) e as [limitações](docs/sprint-3/LIMITACOES.md).
+Veja a [conferência da ERS 3.0](docs/sprint-3/CONFERENCIA-ERS.md) e o [índice de todos os entregáveis](docs/sprint-3/README.md), a [ERS final](docs/ERS.md), a [API](docs/API.md), os [diagramas](docs/diagramas/README.md), o [backlog](docs/BACKLOG.md) e as [limitações](docs/sprint-3/LIMITACOES.md).
 
 Veja [como publicar uma videoaula](docs/sprint-3/VIDEOAULAS.md) e [como homologar a migração](docs/sprint-3/HOMOLOGACAO.md).
 
-A versão pública da primeira revisão está disponível na Vercel. Esta revisão requer aplicação do SQL e publicação do front correspondente para que as mudanças também estejam na nuvem. [GastroMatch na Vercel](https://gastro-match.vercel.app/)
+A versão pública com a revisão de videoaulas está disponível na Vercel. Esta revisão requer aplicação do SQL e publicação do front correspondente para que as mudanças também estejam na nuvem. [GastroMatch na Vercel](https://gastro-match.vercel.app/)

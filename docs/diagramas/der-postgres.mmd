@@ -42,6 +42,7 @@ erDiagram
   KIT_INGREDIENTE { int id PK
     int id_receita FK
     string composicao
+    string orientacoes
     numeric valor_kit }
   TRANSACAO_FINANCEIRA { int id PK
     uuid id_usuario FK
@@ -61,6 +62,7 @@ erDiagram
     string id_receita
     string entrega "entrega, retirada"
     string cep
+    string orientacoes
     string status "AGUARDANDO, CONFIRMADO, ENTREGUE" }
   POST_COMUNIDADE { int id PK
     uuid id_usuario FK

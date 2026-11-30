@@ -1,0 +1,11 @@
+flowchart TD
+  A([Início]) --> B["Exibir porções e orientação do kit"]
+  B --> C{Entrega ou retirada?}
+  C -- Entrega --> D{CEP dentro do raio?}
+  D -- Não --> C
+  D -- Sim --> E{Termo sanitário aceito?}
+  C -- Retirada --> E
+  E -- Não --> F["Pedir aceite"] --> E
+  E -- Sim --> G{Pagamento simulado aprovado?}
+  G -- Não --> H["Registrar recusa"] --> Z([Fim])
+  G -- Sim --> I["Gravar pedido e orientação da compra"] --> Z

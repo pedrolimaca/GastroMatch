@@ -687,6 +687,9 @@ function renderCheckout(id){
   const r = recipes.find(recipe => recipe.id === id);
   if(!r || r.kitPrice <= 0) return unavailableRecipe('Kit indisponível para esta receita');
   const c = chefs[r.chef];
+  const items = r.kitPortions?.length
+    ? r.kitPortions.map(line => line.split('|').map(part => esc(part.trim()))) : r.kit;
+  const guide = r.custom ? r.kitGuide : Checkout.demoKitGuide;
   return `<div class="wrap" style="padding-top:120px">
   <button class="back-link" onclick="goBack()"><svg class="icon" style="width:14px;height:14px" viewBox="0 0 24 24"><line x1="19" y1="12" x2="5" y2="12"/><polyline points="12 19 5 12 12 5"/></svg> voltar</button>
   <h2 style="font-family:'Fraunces',serif;font-size:22px;font-weight:500;margin:0 0 20px">Kit, ${r.name}</h2>
@@ -699,7 +702,8 @@ function renderCheckout(id){
         <div id="outOfRangeBox" style="display:none; margin-top:10px; font-size:12px; color:var(--ink-soft)">Você ainda pode <span class="link-inline" onclick="goTo('recipe','${r.id}')">comprar apenas a aula em vídeo</span> ou retirar no estabelecimento.</div>
       </div>
       <h3 style="font-family:'Fraunces',serif;font-size:16px;font-weight:500;margin:0 0 14px">Itens do kit</h3>
-      ${r.kit.map(i=>'<div class="kit-line"><span>'+i[0]+'</span><span>'+i[1]+'</span></div>').join('')}
+      ${items.map(i=>'<div class="kit-line"><span>'+i[0]+'</span><span>'+i[1]+'</span></div>').join('')}
+      ${guide ? `<p class="note-box"><strong>Aproveitamento do kit</strong><br>${esc(guide)}</p>` : ''}
       <h3 style="font-family:'Fraunces',serif;font-size:16px;font-weight:500;margin:22px 0 14px">Entrega</h3>
       <div class="chip-row" id="kitSlots"><button class="chip on" type="button" onclick="toggleChip(this); refreshKitDelivery('${r.id}')">Hoje, 18h–20h</button><button class="chip" type="button" onclick="toggleChip(this); refreshKitDelivery('${r.id}')">Amanhã, 12h–14h</button><button class="chip" type="button" data-pickup onclick="toggleChip(this); allowPickup()">Retirar no local</button></div>
       <div class="terms-row"><input type="checkbox" id="terms"><label for="terms">Declaro ciência de que os ingredientes seguem as normas locais de Vigilância Sanitária para manipulação e transporte.</label></div>
@@ -717,11 +721,14 @@ function renderCheckout(id){
 
 function renderCommunity(){
   const r1=recipeById('curry-verde'), r2=recipeById('cordeiro-porto'), r3=recipeById('mousse-chocolate'), r4=recipeById('bowl-vegetariano');
-  const extra = communityPosts.map(p=>`
-      <div class="post"><div class="post-photo photo">${p.img ? photoHtml(p.img) : photoHtml(recipeById(p.recipeId).img)}</div><div class="post-body">
-        <div class="post-head">${avatarHtml(p.name,28)}<div><div class="post-name">${esc(p.name)}</div><div class="post-tag" onclick="goTo('recipe','${p.recipeId}')">fez: ${recipeById(p.recipeId).name}</div></div></div>
+  const extra = communityPosts.map(p => {
+    const recipe = recipes.find(r => r.id === p.recipeId);
+    return `
+      <div class="post"><div class="post-photo photo">${photoHtml(p.img || recipe?.img || IMG.kitchen)}</div><div class="post-body">
+        <div class="post-head">${avatarHtml(p.name,28)}<div><div class="post-name">${esc(p.name)}</div>${recipe ? `<button class="post-tag" onclick="goTo('recipe','${recipe.id}')">fez: ${recipe.name}</button>` : '<div class="post-tag">Receita indisponível</div>'}</div></div>
         <p class="post-caption">${esc(p.caption)}</p>${p.reply?'<p class="post-reply">Resposta da equipe: '+esc(p.reply)+'</p>':''}
-        <div class="post-actions"><span>${'★'.repeat(p.stars)}${'☆'.repeat(5-p.stars)}</span><span>0 curtidas</span></div></div></div>`).join('');
+        <div class="post-actions"><span>${'★'.repeat(p.stars)}${'☆'.repeat(5-p.stars)}</span><span>0 curtidas</span></div></div></div>`;
+  }).join('');
   return `<div class="wrap" style="padding-top:120px; max-width:920px">
     <h2 style="font-family:'Fraunces',serif;font-size:22px;font-weight:500;margin:0 0 20px">Mostre o que você preparou.</h2>
     <div class="progress-widget">
@@ -764,32 +771,69 @@ function renderCommunity(){
 const communityPosts = [];
 let postDraftImg = null;
 let postDraftStars = 5;
-function openPostModal(){
+function openPostModal(recipeId){
   requireLogin(()=>{
+    if(document.getElementById('postModalBackdrop')) return;
+    const eligible = currentUser.kind === 'amador'
+      ? recipes.filter(r => unlockedRecipes.has(r.id) || subscribedChefs.has(r.chef)) : [];
+    if(!eligible.length || (recipeId && !eligible.some(r => r.id === recipeId))){
+      showToast('Desbloqueie a receita com uma conta de cozinheiro para compartilhar.');
+      return;
+    }
     postDraftImg = null; postDraftStars = 5;
-    const opts = recipes.map(r=>'<option value="'+r.id+'">'+r.name+'</option>').join('');
+    const opts = eligible.map(r => `<option value="${r.id}" ${r.id === recipeId ? 'selected' : ''}>${r.name}</option>`).join('');
     const backdrop = document.createElement('div');
     backdrop.className='modal-backdrop'; backdrop.id='postModalBackdrop';
     backdrop.innerHTML = `<div class="modal-box">
       <h3>Compartilhar resultado</h3>
-      <div class="field"><label>Qual receita você fez?</label><select id="postRecipeSel">${opts}</select></div>
-      <div class="field"><label>Foto do prato (opcional)</label><input type="file" accept="image/*" id="postFileInput" onchange="handlePostFile(event)"><img id="postPreview" class="preview-img" style="display:none"></div>
-      <div class="field"><label>Sua nota</label><div class="star-pick" id="starPick">${[1,2,3,4,5].map(n=>'<span data-n="'+n+'" onclick="setPostStars('+n+')" class="'+(n<=postDraftStars?'on':'')+'">★</span>').join('')}</div></div>
-      <div class="field"><label>Comentário</label><textarea id="postCaption" placeholder="Como foi preparar essa receita?"></textarea></div>
-      <div class="modal-actions"><button class="cancel" onclick="closePostModal()">cancelar</button><button class="submit" onclick="submitPost()">publicar</button></div>
+      <div class="field"><label for="postRecipeSel">Qual receita você fez?</label><select id="postRecipeSel">${opts}</select></div>
+      <div class="field"><label for="postFileInput">Foto do prato (opcional)</label><input type="file" accept="image/jpeg,image/png,image/webp,image/gif" id="postFileInput" onchange="handlePostFile(event)"><img id="postPreview" class="preview-img" alt="Prévia da foto" hidden><small id="postFileError" role="status"></small></div>
+      <div class="field"><label for="postStars">Sua nota</label><select id="postStars" onchange="postDraftStars=Number(this.value)">
+        <option value="0">Sem nota · só uma dúvida</option>${[1,2,3,4,5].map(n => `<option value="${n}" ${n === 5 ? 'selected' : ''}>${n} de 5</option>`).join('')}
+      </select></div>
+      <div class="field"><label for="postCaption">Comentário</label><textarea id="postCaption" placeholder="Como foi preparar essa receita?"></textarea></div>
+      <div id="postError" role="status"></div>
+      <div class="modal-actions"><button class="cancel" onclick="closePostModal()">Cancelar</button><button class="submit" id="postSubmit" onclick="submitPost()">Publicar</button></div>
     </div>`;
     document.body.appendChild(backdrop);
   });
 }
-function closePostModal(){ const b=document.getElementById('postModalBackdrop'); if(b) b.remove(); }
-function setPostStars(n){ postDraftStars=n; document.querySelectorAll('#starPick span').forEach(s=>s.classList.toggle('on', parseInt(s.dataset.n)<=n)); }
-function handlePostFile(ev){
-  const file = ev.target.files[0]; if(!file) return;
-  const reader = new FileReader();
-  reader.onload = ()=>{ postDraftImg = reader.result; const img=document.getElementById('postPreview'); img.src=postDraftImg; img.style.display='block'; };
-  reader.readAsDataURL(file);
+function closePostModal(){ document.getElementById('postModalBackdrop')?.remove(); }
+async function handlePostFile(ev){
+  const input = ev.target, file = input.files[0], preview = document.getElementById('postPreview');
+  const error = document.getElementById('postFileError'), submit = document.getElementById('postSubmit');
+  postDraftImg = null;
+  preview.hidden = true;
+  error.textContent = '';
+  if(!file){ submit.disabled = false; return; }
+  submit.disabled = true;
+  let url;
+  try{
+    if(!Community.photoTypes.includes(file.type)) throw new Error(Community.photoError);
+    if(file.size > 5 * 1024 * 1024) throw new Error('Escolha uma imagem com até 5 MB.');
+    url = URL.createObjectURL(file);
+    const img = new Image();
+    img.src = url;
+    try{ await img.decode(); }catch(e){ throw new Error(Community.photoError); }
+    if(!input.isConnected || input.files[0] !== file) return;
+    const canvas = document.createElement('canvas'), scale = Math.min(1, 1000 / Math.max(img.width, img.height));
+    canvas.width = Math.max(1, Math.round(img.width * scale));
+    canvas.height = Math.max(1, Math.round(img.height * scale));
+    canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
+    postDraftImg = canvas.toDataURL('image/jpeg', .78);
+    preview.src = postDraftImg;
+    preview.hidden = false;
+  }catch(e){
+    if(input.isConnected && input.files[0] === file){
+      input.value = '';
+      error.textContent = e.message;
+      submit.disabled = false;
+    }
+  }finally{
+    if(url) URL.revokeObjectURL(url);
+    if(input.isConnected && input.files[0] === file) submit.disabled = false;
+  }
 }
-
 
 /* -------- RF02: publicar receita -------- */
 

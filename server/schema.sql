@@ -40,6 +40,7 @@ CREATE TABLE IF NOT EXISTS kit_ingrediente (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   id_receita INTEGER NOT NULL UNIQUE REFERENCES receita(id) ON DELETE CASCADE,
   composicao TEXT NOT NULL DEFAULT '',
+  orientacoes TEXT NOT NULL DEFAULT '',
   valor_kit REAL NOT NULL CHECK (valor_kit >= 0)
 );
 CREATE TABLE IF NOT EXISTS transacao_financeira (
@@ -77,6 +78,7 @@ CREATE TABLE IF NOT EXISTS pedido_kit (
   entrega TEXT NOT NULL,
   janela TEXT NOT NULL DEFAULT '',
   cep TEXT NOT NULL DEFAULT '',
+  orientacoes TEXT NOT NULL DEFAULT '',
   status TEXT NOT NULL DEFAULT 'AGUARDANDO' CHECK (status IN ('AGUARDANDO','CONFIRMADO','ENTREGUE')),
   criado_em TEXT NOT NULL DEFAULT (datetime('now'))
 );

@@ -167,13 +167,13 @@ const API = (() => {
     if(!managesRecipe && !purchased && !subscribed) fail(403, 'Desbloqueie a receita para assistir à videoaula.');
     return { video:recipe.video || '' };
   });
-  const recipeBody = (b, previousVideo = '') => {
+  const recipeBody = (b, previous) => {
     if(!(b.name || '').trim()) fail(422, 'Informe o título da receita.');
     if(!(Number(b.price) > 0)) fail(422, 'Informe um preço de acesso maior que zero.');
     if(!(Number(b.minutes) > 0)) fail(422, 'Informe o tempo de preparo em minutos.');
     const lines = s => String(s || '').split('\n').map(x => x.trim()).filter(Boolean);
     return { name:b.name.trim(), categoria:['alta','massas','carnes','brasileiras','vegetarianas','sobremesas'].includes(b.categoria) ? b.categoria : 'alta', desc:(b.desc || '').trim(), restricao:b.restricao || 'sem restrição', minutes:Number(b.minutes), time:b.minutes + ' min',
-      img:b.img || '', price:Number(b.price), kitPrice:Number(b.kitPrice) || 0, video:LinksVideo.validate(b.video, previousVideo, fail),
+      img:b.img || '', price:Number(b.price), kitPrice:Number(b.kitPrice) || 0, video:LinksVideo.validate(b.video, previous?.video || '', fail), ...Checkout.kitDetails(b, previous, fail),
       ingredientes: lines(b.ingredientes), instrucoes: lines(b.instrucoes) };
   };
   route('POST', '/recipes', async b => {
@@ -183,7 +183,12 @@ const API = (() => {
   });
   route('PATCH', '/recipes/:id', async (b, p) => {
     const c = needApproved(), r = db.recipes.find(x => x.id === p[0] && x.chefId === c.chefId) || fail(404, 'Receita não encontrada.');
-    if(b.status && !b.name) r.status = b.status; else Object.assign(r, recipeBody(b, r.video || ''), b.status ? { status:b.status } : {});
+    if(b.status && !b.name){
+      if(b.status === 'publicada' && r.status !== 'publicada' && r.kitPrice > 0){
+        Checkout.kitDetails({kitPrice:r.kitPrice}, r, fail);
+      }
+      r.status = b.status;
+    }else Object.assign(r, recipeBody(b, r), b.status ? { status:b.status } : {});
     save(); return { recipe: r };
   });
   route('DELETE', '/recipes/:id', async (b, p) => {
@@ -196,7 +201,7 @@ const API = (() => {
   route('POST', '/checkout', async b => {
     const u = needUser();
     if(u.kind !== 'amador') fail(403, 'Contas de criador e administrador não realizam compras.');
-    const { refId, chefId, recipeName, valor, cupom } = Checkout.resolve(b,
+    const { refId, chefId, recipeName, valor, cupom, kitGuide } = Checkout.resolve(b,
       id => db.recipes.find(r => r.id === id && r.status === 'publicada'),
       id => db.creators.find(c => c.chefId === id && c.status === 'APROVADO'),
       fail, distanceKm);
@@ -209,7 +214,7 @@ const API = (() => {
     if(b.type === 'receita' && !db.access.some(a => a.userId === u.id && a.recipeId === refId)) db.access.push({ userId:u.id, recipeId:refId, txId:tx.id });
     if(b.type === 'assinatura' && !db.subs.some(s => s.userId === u.id && s.chefId === chefId)) db.subs.push({ userId:u.id, chefId, txId:tx.id });
     let order = null;
-    if(b.type === 'kit'){ order = { id: nextId('order'), userId:u.id, buyer:u.name, recipeId:refId, recipeName, chefId, valor, entrega:b.entrega, slot:b.slot, cep:b.cep || '', status:'AGUARDANDO', date: today() }; db.orders.push(order); }
+    if(b.type === 'kit'){ order = { id: nextId('order'), userId:u.id, buyer:u.name, recipeId:refId, recipeName, chefId, valor, kitGuide, entrega:b.entrega, slot:b.slot, cep:b.cep || '', status:'AGUARDANDO', date: today() }; db.orders.push(order); }
     save(); return { tx, order };
   });
 
@@ -217,10 +222,16 @@ const API = (() => {
   route('GET', '/posts', async () => ({ posts: db.posts }));
   route('POST', '/posts', async b => {
     const u = needUser();
-    if(!(b.caption || '').trim()) fail(422, 'Escreva um comentário antes de publicar.');
-    const stars = Number(b.stars); if(stars < 0 || stars > 5) fail(422, 'Nota inválida.');
-    const p = { id: nextId('post') + 1, userId:u.id, name:u.name, recipeId:b.recipeId, chefId:b.chefId || '', caption:b.caption.trim(), stars, img:b.img || null, reply:'', date: today() };
-    db.posts.unshift(p); save(); return { post: p };
+    if(u.kind !== 'amador') fail(403, 'Apenas cozinheiros podem publicar na comunidade.');
+    const {caption, stars, img} = Community.validate(b, fail);
+    const recipeId = String(b.recipeId || '');
+    const recipe = Checkout.demoRecipe(recipeId) || db.recipes.find(r => r.id === recipeId && r.status === 'publicada');
+    if(!recipe || !approvedCreators().some(c => c.chefId === recipe.chefId)) fail(404, 'Receita indisponível.');
+    const access = db.access.some(a => a.userId === u.id && a.recipeId === recipeId);
+    const subscription = db.subs.some(a => a.userId === u.id && a.chefId === recipe.chefId);
+    if(!access && !subscription) fail(403, 'Desbloqueie a receita antes de publicar na comunidade.');
+    const post = { id:nextId('post') + 1, userId:u.id, name:u.name, recipeId, chefId:recipe.chefId, caption, stars, img, reply:'', date:today() };
+    db.posts.unshift(post); save(); return { post };
   });
   route('POST', '/posts/:id/reply', async (b, p) => {
     const c = needApproved(), post = db.posts.find(x => String(x.id) === p[0]) || fail(404, 'Post não encontrado.');

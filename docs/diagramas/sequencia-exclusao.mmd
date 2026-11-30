@@ -1,0 +1,15 @@
+sequenceDiagram
+  actor U as Titular da conta
+  participant UI as Perfil
+  participant API as Node ou RPC
+  participant DB as Banco e Auth
+  U->>UI: Confirma senha e digita EXCLUIR
+  UI->>API: Solicita exclusão
+  API->>DB: Confere perfil, confirmação e senha
+  alt Titular autorizado
+    API->>DB: Remove conta, dados e vínculos próprios
+    DB-->>API: Confirma exclusão
+    API-->>UI: Encerra sessão e abre a página inicial
+  else Senha inválida, confirmação inválida ou administrador
+    API-->>UI: Exibe motivo da recusa
+  end

@@ -10,6 +10,7 @@ const { DatabaseSync } = require('node:sqlite');
 const GEO = require('../js/geo.js');
 const Checkout = require('../js/checkout.js');
 const LinksVideo = require('../js/video.js');
+const Community = require('../js/community.js');
 
 const ROOT = path.join(__dirname, '..');
 const PORT = process.env.PORT || 3000;
@@ -24,6 +25,16 @@ const all = (sql, ...a) => db.prepare(sql).all(...a);
 const one = (sql, ...a) => db.prepare(sql).get(...a);
 const run = (sql, ...a) => db.prepare(sql).run(...a);
 const tx = fn => { db.exec('BEGIN'); try{ const r = fn(); db.exec('COMMIT'); return r; }catch(e){ db.exec('ROLLBACK'); throw e; } };
+
+db.exec('BEGIN IMMEDIATE');
+try{
+  for(const table of ['kit_ingrediente', 'pedido_kit']){
+    if(!all('PRAGMA table_info(' + table + ')').some(column => column.name === 'orientacoes')){
+      db.exec("ALTER TABLE " + table + " ADD COLUMN orientacoes TEXT NOT NULL DEFAULT ''");
+    }
+  }
+  db.exec('COMMIT');
+}catch(e){ db.exec('ROLLBACK'); throw e; }
 
 /* ---------- segurança: senha (scrypt) e token assinado (HMAC) ---------- */
 const hashPass = (p, salt = crypto.randomBytes(16).toString('hex')) => salt + ':' + crypto.scryptSync(p, salt, 32).toString('hex');
@@ -57,11 +68,11 @@ seed();
 const fdate = s => new Date(String(s).replace(' ', 'T') + 'Z').toLocaleDateString('pt-BR');
 const mUser = u => ({ id:u.id, name:u.nome, email:u.email, kind:u.perfil });
 const mCreator = c => c && ({ id:c.id, userId:c.id_usuario, chefId:c.chef_id, tipo:c.tipo_perfil, doc:c.documento_path, raio:c.raio_entrega_km, termo:!!c.termo_sanitario_aceito, status:c.status_validacao });
-const RECIPE_SQL = 'SELECT r.*, c.chef_id, k.valor_kit FROM receita r JOIN criador_conteudo c ON c.id = r.id_criador LEFT JOIN kit_ingrediente k ON k.id_receita = r.id';
-const mRecipe = r => ({ id:'r' + r.id, chefId:r.chef_id, status: r.status === 'PUBLICADA' ? 'publicada' : 'rascunho', createdAt:fdate(r.criado_em), name:r.titulo, desc:r.descricao, restricao:r.categoria_restricao, categoria:r.categoria, minutes:r.tempo_preparo_min, time:r.tempo_preparo_min + ' min', price:r.preco, kitPrice:r.valor_kit || 0, video:r.link_videoaula, img:r.imagem, ingredientes:JSON.parse(r.ingredientes), instrucoes:JSON.parse(r.instrucoes) });
+const RECIPE_SQL = 'SELECT r.*, c.chef_id, k.valor_kit, k.composicao, k.orientacoes FROM receita r JOIN criador_conteudo c ON c.id = r.id_criador LEFT JOIN kit_ingrediente k ON k.id_receita = r.id';
+const mRecipe = r => ({ id:'r' + r.id, chefId:r.chef_id, status: r.status === 'PUBLICADA' ? 'publicada' : 'rascunho', createdAt:fdate(r.criado_em), name:r.titulo, desc:r.descricao, restricao:r.categoria_restricao, categoria:r.categoria, minutes:r.tempo_preparo_min, time:r.tempo_preparo_min + ' min', price:r.preco, kitPrice:r.valor_kit || 0, kitPortions:r.orientacoes ? JSON.parse(r.composicao) : [], kitGuide:r.orientacoes || '', video:r.link_videoaula, img:r.imagem, ingredientes:JSON.parse(r.ingredientes), instrucoes:JSON.parse(r.instrucoes) });
 const mTx = t => ({ id:t.id, userId:t.id_usuario, type:t.tipo, refId:t.ref_id, chefId:t.chef_id, valor:t.valor, metodo:t.metodo, cupom:t.cupom, status:t.status, http:t.http, date:fdate(t.criado_em) });
 const ORDER_SQL = 'SELECT p.*, u.nome buyer FROM pedido_kit p JOIN usuario u ON u.id = p.id_usuario';
-const mOrder = o => ({ id:o.id, userId:o.id_usuario, buyer:o.buyer, recipeId:o.id_receita, recipeName:o.nome_receita, chefId:o.chef_id, valor:o.valor, entrega:o.entrega, slot:o.janela, cep:o.cep, status:o.status, date:fdate(o.criado_em) });
+const mOrder = o => ({ id:o.id, userId:o.id_usuario, buyer:o.buyer, recipeId:o.id_receita, recipeName:o.nome_receita, chefId:o.chef_id, valor:o.valor, entrega:o.entrega, slot:o.janela, cep:o.cep, kitGuide:o.orientacoes, status:o.status, date:fdate(o.criado_em) });
 const POST_SQL = 'SELECT p.*, u.nome nome FROM post_comunidade p JOIN usuario u ON u.id = p.id_usuario';
 const mPost = p => ({ id:p.id, userId:p.id_usuario, name:p.nome, recipeId:p.id_receita, chefId:p.chef_id, caption:p.legenda, stars:p.estrelas, img:p.imagem, reply:p.resposta, replyBy:p.respondido_por, date:fdate(p.criado_em) });
 
@@ -76,17 +87,19 @@ function needApproved(ctx){
   return c;
 }
 const needAdmin = ctx => { const u = needUser(ctx); if(u.perfil !== 'admin') fail(403, 'Acesso restrito ao administrador.'); return u; };
-function recipeBody(b, previousVideo = ''){
+function recipeBody(b, previous){
   if(!String(b.name || '').trim()) fail(422, 'Informe o título da receita.');
   if(!(Number(b.price) > 0)) fail(422, 'Informe um preço de acesso maior que zero.');
   if(!(Number(b.minutes) > 0)) fail(422, 'Informe o tempo de preparo em minutos.');
   const lines = s => String(s || '').split('\n').map(x => x.trim()).filter(Boolean);
   return { titulo:b.name.trim(), descricao:String(b.desc || '').trim(), categoria_restricao:b.restricao || 'sem restrição', categoria: CATEGORIAS.includes(b.categoria) ? b.categoria : 'alta',
-    tempo_preparo_min:Math.round(Number(b.minutes)), preco:Number(b.price), link_videoaula:LinksVideo.validate(b.video, previousVideo, fail), imagem:b.img || '',
-    ingredientes:JSON.stringify(lines(b.ingredientes)), instrucoes:JSON.stringify(lines(b.instrucoes)), kit:Number(b.kitPrice) || 0 };
+    tempo_preparo_min:Math.round(Number(b.minutes)), preco:Number(b.price), link_videoaula:LinksVideo.validate(b.video, previous?.video || '', fail), imagem:b.img || '',
+    ingredientes:JSON.stringify(lines(b.ingredientes)), instrucoes:JSON.stringify(lines(b.instrucoes)), kit:Number(b.kitPrice) || 0, ...Checkout.kitDetails(b, previous, fail) };
 }
-function saveKit(idReceita, valor, ing){
-  if(valor > 0) run('INSERT INTO kit_ingrediente (id_receita,composicao,valor_kit) VALUES (?,?,?) ON CONFLICT(id_receita) DO UPDATE SET valor_kit = excluded.valor_kit, composicao = excluded.composicao', idReceita, ing, valor);
+function saveKit(idReceita, {kit, kitPortions, kitGuide}){
+  if(kit > 0) run(`INSERT INTO kit_ingrediente (id_receita,composicao,valor_kit,orientacoes) VALUES (?,?,?,?)
+    ON CONFLICT(id_receita) DO UPDATE SET valor_kit=excluded.valor_kit, composicao=excluded.composicao, orientacoes=excluded.orientacoes`,
+    idReceita, JSON.stringify(kitPortions), kit, kitGuide);
   else run('DELETE FROM kit_ingrediente WHERE id_receita = ?', idReceita);
 }
 const ownRecipe = (c, id) => one(RECIPE_SQL + ' WHERE r.id = ? AND r.id_criador = ?', Number(String(id).replace(/^r/, '')), c.id) || fail(404, 'Receita não encontrada.');
@@ -193,19 +206,24 @@ route('POST', '/recipes', (b, p, ctx) => {
   return tx(() => {
     const id = Number(run('INSERT INTO receita (id_criador,titulo,descricao,instrucoes,ingredientes,categoria_restricao,categoria,tempo_preparo_min,preco,link_videoaula,imagem,status) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)',
       c.id, d.titulo, d.descricao, d.instrucoes, d.ingredientes, d.categoria_restricao, d.categoria, d.tempo_preparo_min, d.preco, d.link_videoaula, d.imagem, b.draft ? 'RASCUNHO' : 'PUBLICADA').lastInsertRowid);
-    saveKit(id, d.kit, d.ingredientes);
+    saveKit(id, d);
     return { recipe: mRecipe(one(RECIPE_SQL + ' WHERE r.id = ?', id)) };
   });
 });
 route('PATCH', '/recipes/:id', (b, p, ctx) => {
   const c = needApproved(ctx), r = ownRecipe(c, p[0]);
-  if(b.status && !b.name) run('UPDATE receita SET status = ? WHERE id = ?', b.status === 'publicada' ? 'PUBLICADA' : 'RASCUNHO', r.id);
-  else {
-    const d = recipeBody(b, r.link_videoaula);
+  if(b.status && !b.name){
+    if(b.status === 'publicada' && r.status !== 'PUBLICADA' && r.valor_kit > 0){
+      Checkout.kitDetails({kitPrice:r.valor_kit}, mRecipe(r), fail);
+    }
+    run('UPDATE receita SET status = ? WHERE id = ?', b.status === 'publicada' ? 'PUBLICADA' : 'RASCUNHO', r.id);
+  }
+  else tx(() => {
+    const d = recipeBody(b, mRecipe(r));
     run('UPDATE receita SET titulo=?, descricao=?, instrucoes=?, ingredientes=?, categoria_restricao=?, categoria=?, tempo_preparo_min=?, preco=?, link_videoaula=?, imagem=?, status=? WHERE id=?',
       d.titulo, d.descricao, d.instrucoes, d.ingredientes, d.categoria_restricao, d.categoria, d.tempo_preparo_min, d.preco, d.link_videoaula, d.imagem || r.imagem, b.status ? (b.status === 'publicada' ? 'PUBLICADA' : 'RASCUNHO') : r.status, r.id);
-    saveKit(r.id, d.kit, d.ingredientes);
-  }
+    saveKit(r.id, d);
+  });
   return { recipe: mRecipe(one(RECIPE_SQL + ' WHERE r.id = ?', r.id)) };
 });
 route('DELETE', '/recipes/:id', (b, p, ctx) => { const c = needApproved(ctx), r = ownRecipe(c, p[0]); run('DELETE FROM receita WHERE id = ?', r.id); return {}; });
@@ -213,7 +231,7 @@ route('DELETE', '/recipes/:id', (b, p, ctx) => { const c = needApproved(ctx), r 
 route('POST', '/checkout', (b, p, ctx) => {
   const u = needUser(ctx);
   if(u.perfil !== 'amador') fail(403, 'Contas de criador e administrador não realizam compras.');
-  const { refId, chefId, recipeName, valor, cupom } = Checkout.resolve(b, id => {
+  const { refId, chefId, recipeName, valor, cupom, kitGuide } = Checkout.resolve(b, id => {
     if(!/^r[1-9]\d*$/.test(id)) return null;
     const recipe = one(RECIPE_SQL + " WHERE r.id = ? AND r.status = 'PUBLICADA'", id.slice(1));
     return recipe && mRecipe(recipe);
@@ -226,7 +244,7 @@ route('POST', '/checkout', (b, p, ctx) => {
     if(b.type === 'receita') run('INSERT OR IGNORE INTO acesso_receita (id_usuario,id_receita,id_transacao) VALUES (?,?,?)', u.id, refId, tid);
     if(b.type === 'assinatura') run('INSERT OR IGNORE INTO assinatura (id_usuario,chef_id,id_transacao) VALUES (?,?,?)', u.id, chefId, tid);
     let order = null;
-    if(b.type === 'kit'){ const oid = Number(run('INSERT INTO pedido_kit (id_usuario,id_receita,nome_receita,chef_id,valor,entrega,janela,cep) VALUES (?,?,?,?,?,?,?,?)', u.id, refId, recipeName, chefId, valor, b.entrega, b.slot || '', b.cep || '').lastInsertRowid); order = mOrder(one(ORDER_SQL + ' WHERE p.id = ?', oid)); }
+    if(b.type === 'kit'){ const oid = Number(run('INSERT INTO pedido_kit (id_usuario,id_receita,nome_receita,chef_id,valor,entrega,janela,cep,orientacoes) VALUES (?,?,?,?,?,?,?,?,?)', u.id, refId, recipeName, chefId, valor, b.entrega, b.slot || '', b.cep || '', kitGuide).lastInsertRowid); order = mOrder(one(ORDER_SQL + ' WHERE p.id = ?', oid)); }
     return { tid, order };
   });
   const t = mTx(one('SELECT * FROM transacao_financeira WHERE id = ?', result.tid));
@@ -237,10 +255,19 @@ route('POST', '/checkout', (b, p, ctx) => {
 route('GET', '/posts', () => ({ posts: all(POST_SQL + ' ORDER BY p.id DESC').map(mPost) }));
 route('POST', '/posts', (b, p, ctx) => {
   const u = needUser(ctx);
-  if(!String(b.caption || '').trim()) fail(422, 'Escreva um comentário antes de publicar.');
-  const stars = Number(b.stars); if(!(stars >= 0 && stars <= 5)) fail(422, 'Nota inválida.');
-  const id = Number(run('INSERT INTO post_comunidade (id_usuario,id_receita,chef_id,legenda,estrelas,imagem) VALUES (?,?,?,?,?,?)', u.id, String(b.recipeId), b.chefId || '', b.caption.trim(), Math.round(stars), b.img || null).lastInsertRowid);
-  return { post: mPost(one(POST_SQL + ' WHERE p.id = ?', id)) };
+  if(u.perfil !== 'amador') fail(403, 'Apenas cozinheiros podem publicar na comunidade.');
+  const {caption, stars, img} = Community.validate(b, fail);
+  const recipeId = String(b.recipeId || '');
+  const base = Checkout.demoRecipe(recipeId);
+  const published = /^r[1-9]\d*$/.test(recipeId) && one(RECIPE_SQL + " WHERE r.id = ? AND r.status = 'PUBLICADA'", recipeId.slice(1));
+  const chefId = base?.chefId || published?.chef_id;
+  if(!chefId || !one("SELECT 1 FROM criador_conteudo WHERE chef_id = ? AND status_validacao = 'APROVADO'", chefId)) fail(404, 'Receita indisponível.');
+  const access = one('SELECT 1 FROM acesso_receita WHERE id_usuario = ? AND id_receita = ?', u.id, recipeId);
+  const subscription = one('SELECT 1 FROM assinatura WHERE id_usuario = ? AND chef_id = ?', u.id, chefId);
+  if(!access && !subscription) fail(403, 'Desbloqueie a receita antes de publicar na comunidade.');
+  const id = Number(run('INSERT INTO post_comunidade (id_usuario,id_receita,chef_id,legenda,estrelas,imagem) VALUES (?,?,?,?,?,?)',
+    u.id, recipeId, chefId, caption, stars, img).lastInsertRowid);
+  return { post:mPost(one(POST_SQL + ' WHERE p.id = ?', id)) };
 });
 route('POST', '/posts/:id/reply', (b, p, ctx) => {
   const c = needApproved(ctx), post = one('SELECT * FROM post_comunidade WHERE id = ?', Number(p[0])) || fail(404, 'Post não encontrado.');
