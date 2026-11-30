@@ -942,6 +942,12 @@ function renderRegisterChoice(){
     <p class="auth-switch">Já tem conta? <span class="link-inline" onclick="goToTab('login')">Entrar</span></p>
   </div></div>`;
 }
+function registrationPrivacyNotice(purpose){
+  return `<aside class="note-box" aria-label="Aviso de privacidade no cadastro">
+    <strong>Seus dados no cadastro (LGPD)</strong><br>
+    ${purpose} Consulte a <a class="link-inline" href="#privacy" target="_blank" rel="noopener">Política de Privacidade (abre em nova aba)</a> para saber como consultar, atualizar ou solicitar a exclusão dos dados da conta.
+  </aside>`;
+}
 function renderRegisterAmador(){
   return `<div class="auth-wrap"><div class="auth-card">
     <button class="back-link" onclick="goToTab('register-choice')"><svg class="icon" style="width:14px;height:14px" viewBox="0 0 24 24"><line x1="19" y1="12" x2="5" y2="12"/><polyline points="12 19 5 12 12 5"/></svg> voltar</button>
@@ -951,7 +957,7 @@ function renderRegisterAmador(){
     <div class="field"><label>Nome</label><input id="regName" placeholder="Seu nome completo"></div>
     <div class="field"><label>E-mail</label><input id="regEmail" type="email" placeholder="voce@email.com"></div>
     <div class="field"><label>Senha</label><input id="regPass" type="password" placeholder="mín. 6 caracteres"></div>
-    <p class="location-note">O e-mail identifica sua conta. <a class="link-inline" href="#privacy" target="_blank" rel="noopener">Como usamos seus dados</a></p>
+    ${registrationPrivacyNotice('O GastroMatch usa seu nome, e-mail e senha para criar sua conta de cozinheiro e permitir seu acesso. Use dados de teste nesta demonstração.')}
     <div id="regError"></div>
     <button class="auth-submit" onclick="doRegisterAmador()">Criar conta</button>
     <p class="auth-switch">Já tem conta? <span class="link-inline" onclick="goToTab('login')">Entrar</span></p>
@@ -975,7 +981,7 @@ function renderRegisterCriador(){
       <input type="file" id="regCDoc" accept="application/pdf,image/*" style="display:none" onchange="markDocAttached()">
     </div>
     <div class="checkbox-row"><input type="checkbox" id="regCSanit"><label for="regCSanit">Declaro ciência e aceito o Termo de Conformidade Sanitária para manipulação e transporte de ingredientes frescos.</label></div>
-    <p class="location-note">Use um comprovante fictício. A curadoria recebe apenas o nome do arquivo. <a class="link-inline" href="#privacy" target="_blank" rel="noopener">Como usamos seus dados</a></p>
+    ${registrationPrivacyNotice('O GastroMatch usa seu nome ou razão social, e-mail e senha para criar a conta. O tipo de perfil e o nome do comprovante são usados na curadoria. O raio cadastrado define a área de entrega simulada. Selecione um arquivo fictício, pois o sistema recebe apenas o nome do arquivo.')}
     <div id="regCError"></div>
     <button class="auth-submit" onclick="doRegisterCriador()">Enviar cadastro para curadoria</button>
     <p class="auth-switch">Já tem conta? <span class="link-inline" onclick="goToTab('login')">Entrar</span></p>
