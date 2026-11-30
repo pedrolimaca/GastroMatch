@@ -39,6 +39,13 @@ create table if not exists public.criador_conteudo (
   raio_entrega_km numeric not null default 5 check (raio_entrega_km between 1 and 15)
 );
 
+create table if not exists public.comprovante_criador (
+  id_criador bigint primary key references public.criador_conteudo(id) on delete cascade,
+  nome text not null,
+  mime text not null check (mime in ('application/pdf', 'image/png', 'image/jpeg')),
+  conteudo bytea not null check (octet_length(conteudo) between 1 and 2097152)
+);
+
 -- Preços dos itens de demonstração, com os mesmos IDs de js/checkout.js.
 create table if not exists public.catalogo_demo (
   id text primary key,
@@ -142,6 +149,7 @@ create index if not exists idx_post_chef on public.post_comunidade(chef_id);
 -- ---------------------------------------------------------------------
 alter table public.usuario enable row level security;
 alter table public.criador_conteudo enable row level security;
+alter table public.comprovante_criador enable row level security;
 alter table public.receita enable row level security;
 alter table public.kit_ingrediente enable row level security;
 alter table public.transacao_financeira enable row level security;
@@ -150,7 +158,7 @@ alter table public.assinatura enable row level security;
 alter table public.pedido_kit enable row level security;
 alter table public.post_comunidade enable row level security;
 
-revoke all on public.usuario, public.criador_conteudo, public.receita, public.kit_ingrediente,
+revoke all on public.usuario, public.criador_conteudo, public.comprovante_criador, public.receita, public.kit_ingrediente,
   public.transacao_financeira, public.acesso_receita, public.assinatura, public.pedido_kit,
   public.post_comunidade from anon, authenticated;
 
@@ -825,12 +833,68 @@ begin
   return jsonb_build_object('order', public.gm_order_json(o.id));
 end $$;
 
+create or replace function public.gm_creator_document(p_name text, p_content text) returns jsonb
+language plpgsql security definer set search_path = public as $$
+declare
+  u public.usuario;
+  v_id bigint;
+  v_name text := btrim(coalesce(p_name, ''));
+  v_bytes bytea;
+  v_mime text;
+  v_invalid constant text := 'Escolha um comprovante em PDF, PNG ou JPEG com até 2 MB.';
+begin
+  u := public.gm_need_user();
+  select id into v_id from public.criador_conteudo where id_usuario = u.id;
+  if u.perfil <> 'criador' or v_id is null then
+    perform public.gm_fail(403, 'Esta conta não é de criador.');
+  end if;
+  if length(v_name) not between 1 and 180 or v_name ~ '[[:cntrl:]/]' or strpos(v_name, chr(92)) > 0
+     or p_content is null or length(p_content) not between 4 and 2796204
+     or length(p_content) % 4 <> 0 or p_content !~ '^[A-Za-z0-9+/]+={0,2}$' then
+    perform public.gm_fail(422, v_invalid);
+  end if;
+  begin
+    v_bytes := decode(p_content, 'base64');
+  exception when invalid_parameter_value then
+    perform public.gm_fail(422, v_invalid);
+  end;
+  v_mime := case
+    when substring(v_bytes from 1 for 5) = decode('255044462d', 'hex') then 'application/pdf'
+    when substring(v_bytes from 1 for 8) = decode('89504e470d0a1a0a', 'hex') then 'image/png'
+    when substring(v_bytes from 1 for 3) = decode('ffd8ff', 'hex') then 'image/jpeg'
+  end;
+  if v_mime is null or octet_length(v_bytes) > 2097152 then
+    perform public.gm_fail(422, v_invalid);
+  end if;
+  insert into public.comprovante_criador (id_criador, nome, mime, conteudo)
+  values (v_id, v_name, v_mime, v_bytes)
+  on conflict (id_criador) do update set nome=excluded.nome, mime=excluded.mime, conteudo=excluded.conteudo;
+  update public.criador_conteudo set documento_path = v_name,
+    status_validacao = case when status_validacao = 'REJEITADO' then 'PENDENTE' else status_validacao end
+  where id = v_id;
+  return jsonb_build_object('name', v_name);
+end $$;
+
+create or replace function public.gm_admin_document(p_id bigint) returns jsonb
+language plpgsql security definer set search_path = public as $$
+declare d public.comprovante_criador;
+begin
+  perform public.gm_need_admin();
+  select * into d from public.comprovante_criador where id_criador = p_id;
+  if d.id_criador is null then
+    perform public.gm_fail(404, 'Nenhum arquivo disponível. Peça ao criador para enviar o comprovante pelo painel.');
+  end if;
+  return jsonb_build_object('document', jsonb_build_object(
+    'name', d.nome, 'mime', d.mime, 'content', replace(encode(d.conteudo, 'base64'), chr(10), '')));
+end $$;
+
 create or replace function public.gm_admin_overview() returns jsonb
 language plpgsql security definer set search_path = public as $$
 begin
   perform public.gm_need_admin();
   return jsonb_build_object(
-    'creators', coalesce((select jsonb_agg(public.gm_j_creator(c) || jsonb_build_object('user', public.gm_j_user(us)) order by c.id)
+    'creators', coalesce((select jsonb_agg(public.gm_j_creator(c) || jsonb_build_object('user', public.gm_j_user(us),
+                          'hasDocument', exists(select 1 from public.comprovante_criador d where d.id_criador = c.id)) order by c.id)
                           from public.criador_conteudo c join public.usuario us on us.id = c.id_usuario), '[]'::jsonb),
     'users', coalesce((select jsonb_agg(public.gm_j_user(us) order by us.criado_em, us.email) from public.usuario us), '[]'::jsonb),
     'tx', coalesce((select jsonb_agg(public.gm_tx_json(t.id) order by t.id) from public.transacao_financeira t), '[]'::jsonb),
@@ -867,7 +931,7 @@ begin
     from pg_proc p join pg_namespace n on n.oid = p.pronamespace
     where n.nspname = 'public' and p.proname like 'gm\_%'
   loop
-    if r.proname in ('gm_delete_account', 'gm_recipe_video') then
+    if r.proname in ('gm_delete_account', 'gm_recipe_video', 'gm_creator_document', 'gm_admin_document') then
       execute format('revoke all on function %s from public, anon, authenticated', r.sig);
       execute format('grant execute on function %s to authenticated', r.sig);
     elsif r.proname = any (api_fns) then

@@ -11,6 +11,7 @@ const GEO = require('../js/geo.js');
 const Checkout = require('../js/checkout.js');
 const LinksVideo = require('../js/video.js');
 const Community = require('../js/community.js');
+const Certificates = require('../js/certificates.js');
 
 const ROOT = path.join(__dirname, '..');
 const PORT = process.env.PORT || 3000;
@@ -300,9 +301,28 @@ route('PATCH', '/orders/:id', (b, p, ctx) => {
   return { order: mOrder(one(ORDER_SQL + ' WHERE p.id = ?', o.id)) };
 });
 
+route('POST', '/creator/document', (b, p, ctx) => {
+  const user = needUser(ctx);
+  if(user.perfil !== 'criador') fail(403, 'Esta conta não é de criador.');
+  const creator = one('SELECT id FROM criador_conteudo WHERE id_usuario = ?', user.id) || fail(403, 'Esta conta não é de criador.');
+  const document = Certificates.validate(b, fail);
+  return tx(() => {
+    run('INSERT INTO comprovante_criador (id_criador,nome,mime,conteudo) VALUES (?,?,?,?) ON CONFLICT(id_criador) DO UPDATE SET nome=excluded.nome,mime=excluded.mime,conteudo=excluded.conteudo',
+      creator.id, document.name, document.mime, document.content);
+    run("UPDATE criador_conteudo SET documento_path = ?, status_validacao = CASE WHEN status_validacao = 'REJEITADO' THEN 'PENDENTE' ELSE status_validacao END WHERE id = ?", document.name, creator.id);
+    return { name:document.name };
+  });
+});
+route('GET', '/admin/creators/:id/document', (b, p, ctx) => {
+  needAdmin(ctx);
+  const document = one('SELECT nome AS name, mime, conteudo AS content FROM comprovante_criador WHERE id_criador = ?', Number(p[0]));
+  if(!document) fail(404, 'Nenhum arquivo disponível. Peça ao criador para enviar o comprovante pelo painel.');
+  return { document };
+});
+
 route('GET', '/admin/overview', (b, p, ctx) => {
   needAdmin(ctx);
-  return { creators: all('SELECT c.*, u.nome, u.email, u.perfil FROM criador_conteudo c JOIN usuario u ON u.id = c.id_usuario ORDER BY c.id').map(c => ({ ...mCreator(c), user:{ id:c.id_usuario, name:c.nome, email:c.email, kind:c.perfil } })),
+  return { creators: all('SELECT c.*, u.nome, u.email, u.perfil, EXISTS(SELECT 1 FROM comprovante_criador d WHERE d.id_criador = c.id) AS tem_comprovante FROM criador_conteudo c JOIN usuario u ON u.id = c.id_usuario ORDER BY c.id').map(c => ({ ...mCreator(c), hasDocument:!!c.tem_comprovante, user:{ id:c.id_usuario, name:c.nome, email:c.email, kind:c.perfil } })),
     users: all('SELECT * FROM usuario ORDER BY id').map(mUser), tx: all('SELECT * FROM transacao_financeira ORDER BY id').map(mTx),
     recipes: all(RECIPE_SQL + ' ORDER BY r.id').map(mRecipe) };
 });

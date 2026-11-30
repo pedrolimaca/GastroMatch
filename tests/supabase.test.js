@@ -101,6 +101,18 @@ const rej = async (p, status, frag) => { try{ await p; }catch(e){ assert.strictE
     await rej(SB.request('GET', '/recipes'), 500, 'supabase.sql');
   });
 
+  await t('certificado usa RPC autenticada e propaga bloqueio da curadoria', async () => {
+    handler = u => u.endsWith('/gm_admin_document') ? gmErr(403, 'Acesso restrito ao administrador') : { status:200, json:{name:'teste.pdf'} };
+    const content = Buffer.from('%PDF-1.4').toString('base64');
+    await SB.request('POST', '/creator/document', { name:'teste.pdf', content });
+    await rej(SB.request('GET', '/admin/creators/4/document'), 403, 'administrador');
+    assert.ok(calls[0].url.endsWith('/gm_creator_document'));
+    assert.deepStrictEqual(calls[0].body, {p_name:'teste.pdf', p_content:content});
+    assert.ok(calls[1].url.endsWith('/gm_admin_document'));
+    assert.deepStrictEqual(calls[1].body, {p_id:4});
+    assert.ok(calls.every(call => call.headers.Authorization === 'Bearer JWT1'));
+  });
+
   await t('checkout: cartão nunca sai do navegador; card_ok calculado; recusado = 402', async () => {
     let sent = null; handler = (u, b) => { sent = b; return { status: 200, json: { refused: false, tx: { id: 1 }, order: null } }; };
     const r = await SB.request('POST', '/checkout', { type: 'receita', amount: 34.9, metodo: 'cartao', card: '4111 1111 1111 1111', refId: 'r1', chefId: 'torino' });

@@ -151,6 +151,7 @@ const API = (() => {
       db.subs = db.subs.filter(s => s.chefId !== c.chefId);
       db.posts.forEach(p => { if(p.replyBy === c.chefId){ p.reply = ''; p.replyBy = null; } });
       db.recipes = db.recipes.filter(r => r.chefId !== c.chefId);
+      if(db.documents) delete db.documents[c.id];
       db.creators = db.creators.filter(x => x.id !== c.id);
     }
     db.access = db.access.filter(a => a.userId !== u.id);
@@ -279,9 +280,27 @@ const API = (() => {
   });
 
   /* administração: curadoria de criadores (RN01) */
+  route('POST', '/creator/document', async b => {
+    const u = needUser(), c = creatorOf(u);
+    if(u.kind !== 'criador' || !c) fail(403, 'Esta conta não é de criador.');
+    const document = Certificates.validate(b, fail);
+    const data = { ...db, documents:{ ...db.documents, [c.id]:document },
+      creators:db.creators.map(profile => profile.id === c.id ? { ...c, doc:document.name, status:c.status === 'REJEITADO' ? 'PENDENTE' : c.status } : profile) };
+    try{ localStorage.setItem(KEY, JSON.stringify(data)); }
+    catch(e){ fail(507, 'O navegador ficou sem espaço para o comprovante. Tente um arquivo menor.'); }
+    mem = null;
+    db = data;
+    return { name:document.name };
+  });
+  route('GET', '/admin/creators/:id/document', async (b, p) => {
+    if(needUser().kind !== 'admin') fail(403, 'Acesso restrito ao administrador.');
+    const document = db.documents?.[Number(p[0])];
+    if(!document) fail(404, 'Nenhum arquivo disponível. Peça ao criador para enviar o comprovante pelo painel.');
+    return { document };
+  });
   route('GET', '/admin/overview', async () => {
     const u = needUser(); if(u.kind !== 'admin') fail(403, 'Acesso restrito ao administrador.');
-    return { creators: db.creators.filter(c => c.userId).map(c => ({ ...c, user: publicUser(db.users.find(x => x.id === c.userId)) })),
+    return { creators: db.creators.filter(c => c.userId).map(c => ({ ...c, hasDocument:!!db.documents?.[c.id], user: publicUser(db.users.find(x => x.id === c.userId)) })),
       users: db.users.map(publicUser), tx: db.tx, recipes: db.recipes };
   });
   route('POST', '/admin/creators/:id/:acao', async (b, p) => {

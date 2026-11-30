@@ -391,7 +391,7 @@ function renderPrivacy(){
   };
   return infoWrap(`<h1>Privacidade</h1><p class="lead">Como o GastroMatch usa dados no protótipo acadêmico.</p>
     <h2>Conta e comunidade</h2>
-    <p>Usamos nome, e-mail e credenciais para criar a conta e permitir acesso. No cadastro de criador, usamos o tipo de perfil, o nome do arquivo do comprovante e o raio de entrega para curadoria. Fotos, avaliações e comentários publicados na comunidade ficam visíveis a outros visitantes.</p>
+    <p>Usamos nome, e-mail e credenciais para criar a conta e permitir acesso. No cadastro de criador, usamos o tipo de perfil, o comprovante de qualificação para análise pela administração e o raio de entrega para estimar a área de entrega simulada. Fotos, avaliações e comentários publicados na comunidade ficam visíveis a outros visitantes.</p>
     <p>${storage[mode]}</p>
     <h2>Pagamento e pedidos de teste</h2>
     <p>Registramos item, método, valor e resultado da simulação junto à conta para liberar conteúdo e mostrar o histórico. Nenhuma cobrança é feita e o formulário dispensa números de cartão, dados bancários e chaves Pix. Ao confirmar um pedido de entrega simulado, o CEP fica no histórico.</p>
