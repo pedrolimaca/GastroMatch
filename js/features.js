@@ -74,6 +74,24 @@ function localModeMessage(){
   return API.mode() === 'local'
     ? '<p class="alert-box" role="status">Modo demonstração. Os dados ficam neste navegador. Use uma conta de teste.</p>' : '';
 }
+function passwordField(id, placeholder, login = false){
+  return `<div class="field">
+    <label for="${id}">Senha</label>
+    <div class="password-field">
+      <input id="${id}" type="password" autocomplete="${login ? 'current-password' : 'new-password'}"
+        placeholder="${placeholder}" ${login ? "onkeydown=\"if(event.key==='Enter')doLogin()\"" : ''}>
+      <button type="button" class="password-toggle" aria-controls="${id}" aria-label="Mostrar senha"
+        onclick="togglePasswordVisibility(this)">Mostrar</button>
+    </div>
+  </div>`;
+}
+function togglePasswordVisibility(button){
+  const field = document.getElementById(button.getAttribute('aria-controls'));
+  const show = field.type === 'password';
+  field.type = show ? 'text' : 'password';
+  button.textContent = show ? 'Ocultar' : 'Mostrar';
+  button.setAttribute('aria-label', show ? 'Ocultar senha' : 'Mostrar senha');
+}
 function renderLogin(){
   return `<div class="auth-wrap"><div class="auth-card">
     <h1 class="auth-title">Bem-vindo de volta</h1>
@@ -81,7 +99,7 @@ function renderLogin(){
     ${localModeMessage()}
     ${API.isDemo() ? '' : '<p class="auth-sub"><a class="link-inline" href="?demo=1#login">Abrir ambiente de demonstração</a></p>'}
     <div class="field"><label for="loginEmail">E-mail</label><input id="loginEmail" type="email" autocomplete="email" placeholder="voce@email.com"></div>
-    <div class="field"><label for="loginPass">Senha</label><input id="loginPass" type="password" autocomplete="current-password" placeholder="Sua senha" onkeydown="if(event.key==='Enter')doLogin()"></div>
+    ${passwordField('loginPass', 'Sua senha', true)}
     <div id="loginError"></div>
     <button class="auth-submit" id="loginBtn" onclick="doLogin()">Entrar</button>
     <p class="auth-switch">Não tem conta? <span class="link-inline" onclick="goToTab('register-choice')">Criar conta</span></p>

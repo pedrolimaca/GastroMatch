@@ -956,7 +956,7 @@ function renderRegisterAmador(){
     <p class="auth-sub">Crie uma conta de teste para navegar pelo catálogo, simular compras e publicar avaliações.</p>
     <div class="field"><label>Nome</label><input id="regName" placeholder="Seu nome completo"></div>
     <div class="field"><label>E-mail</label><input id="regEmail" type="email" placeholder="voce@email.com"></div>
-    <div class="field"><label>Senha</label><input id="regPass" type="password" placeholder="mín. 6 caracteres"></div>
+    ${passwordField('regPass', 'mín. 6 caracteres')}
     ${registrationPrivacyNotice('O GastroMatch usa seu nome, e-mail e senha para criar sua conta de cozinheiro e permitir seu acesso. Use dados de teste nesta demonstração.')}
     <div id="regError"></div>
     <button class="auth-submit" onclick="doRegisterAmador()">Criar conta</button>
@@ -974,7 +974,7 @@ function renderRegisterCriador(){
     <div class="field"><label>Tipo de perfil</label><select id="regTipo"><option value="chef">Chef Profissional</option><option value="restaurante">Restaurante</option></select></div>
     <div class="field"><label>Nome / Razão social</label><input id="regCName" placeholder="Ex: Osteria Torino"></div>
     <div class="field"><label>E-mail</label><input id="regCEmail" type="email" placeholder="contato@restaurante.com"></div>
-    <div class="field"><label>Senha</label><input id="regCPass" type="password" placeholder="mín. 6 caracteres"></div>
+    ${passwordField('regCPass', 'mín. 6 caracteres')}
     <div class="field"><label>Raio de entrega para kits (km)</label><input id="regCRadius" type="number" placeholder="5"></div>
     <div class="field"><label>Diploma (Chef) ou CNPJ/Alvará (Restaurante)</label>
       <div class="file-drop" id="fileDrop" onclick="document.getElementById('regCDoc').click()">clique para anexar o comprovante (PDF/imagem)</div>
