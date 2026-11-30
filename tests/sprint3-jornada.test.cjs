@@ -82,6 +82,8 @@ async function login(page, email, pass){
       }
       if(recipe.video){
         await chef.getByRole('button',{name:'Testar videoaula'}).click();
+        assert.equal(await chef.locator('#nrVideoPreview iframe').count(),0);
+        await chef.locator('#nrVideoPreview').getByRole('button',{name:'Carregar vídeo aqui'}).click();
         const videoId = new URL(recipe.video).searchParams.get('v');
         assert.equal(await chef.locator('#nrVideoPreview iframe').getAttribute('src'),'https://www.youtube-nocookie.com/embed/'+videoId);
       }
@@ -114,8 +116,8 @@ async function login(page, email, pass){
     await buyer.locator('#regPass').fill(password);
     await buyer.locator('#content').getByRole('button',{name:'Criar conta',exact:true}).click();
     const payment = buyer.locator('#payBox');
-    await payment.getByText('Nenhum valor será cobrado.',{exact:true}).waitFor();
-    assert.ok(buyer.url().endsWith('#recipe/'+ids[0]));
+    await buyer.getByText(/Nenhum valor será cobrado/).first().waitFor();
+    await buyer.waitForURL('**/#payment');
     await payment.getByRole('button',{name:'Cartão',exact:true}).click();
     await payment.locator('#payCardScenario').selectOption('refused');
     await payment.getByRole('button',{name:'Simular pagamento',exact:true}).click();
@@ -131,8 +133,12 @@ async function login(page, email, pass){
     assert.equal(await payment.locator('.total-row b').textContent(),'R$ 22,41');
     await save(buyer,'04-pix-com-cupom.png');
     await payment.getByRole('button',{name:'Simular pagamento',exact:true}).click();
-    await buyer.locator('.unlocked-recipe-body').waitFor();
-    await buyer.getByRole('button',{name:'Vídeo',exact:true}).click();
+    await buyer.waitForURL('**/#recipe/'+ids[0]);
+    const lesson = buyer.locator('[data-p="video"]');
+    await lesson.getByRole('link',{name:'Abrir no YouTube'}).waitFor();
+    assert.equal(await lesson.locator('iframe').count(),0);
+    assert.equal(await lesson.getByRole('link',{name:'Abrir no YouTube'}).getAttribute('href'),Demo.recipes[0].video);
+    await lesson.getByRole('button',{name:'Carregar vídeo aqui'}).click();
     assert.equal(await buyer.locator('[data-p="video"] iframe').getAttribute('src'),'https://www.youtube-nocookie.com/embed/BB0UKa1sTEc');
     console.log('PASS  Visitante se cadastra, volta à receita, simula cartão recusado e libera aula por Pix de R$ 22,41 com GASTRO10.');
 
@@ -149,8 +155,7 @@ async function login(page, email, pass){
     await buyer.locator('#terms').check();
     await buyer.locator('#kitBuyBtn').click();
     await payment.getByRole('button',{name:'Simular pagamento',exact:true}).click();
-    await buyer.waitForURL('**/#community');
-    await open(buyer,'profile');
+    await buyer.waitForURL('**/#profile');
     await buyer.getByText(/Aproveitamento: Separe o fubá/).waitFor();
     await save(buyer,'05-historico-comprador.png');
     await open(chef,'dashboard');
@@ -206,6 +211,9 @@ async function login(page, email, pass){
     await save(demo,'07-distancia-taubate.png');
     await nearby.getByRole('button',{name:'Usar minha localização'}).click();
     await nearby.getByText(/sua localização do aparelho/).waitFor();
+    await nearby.getByRole('button',{name:'Limpar localização'}).click();
+    assert.equal(await nearby.locator('.near-meta').count(),0);
+    assert.equal(await nearby.locator('#nearCep').inputValue(),'');
     const sample = await demo.evaluate(() => {
       const origin = [-23.02639,-45.55528];
       return { nearby:GEO.distanceKm(origin,'quintal-do-vale'), otherCity:GEO.distanceKm(origin,'torino') };

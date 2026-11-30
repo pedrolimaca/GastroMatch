@@ -67,7 +67,7 @@ function renderAuthArea(){
     if(dr) dr.innerHTML = `<button class="ghost" onclick="closeDrawer(); goToTab('login')">Entrar</button><button class="primary" onclick="closeDrawer(); goToTab('register-choice')">Criar conta</button>`;
   }
 }
-async function logout(){ try{ await API.post('/auth/logout'); }catch(e){} currentUser = null; unlockedRecipes.clear(); subscribedChefs.clear(); D = null; window.draftRecipes = []; adminData = null; renderAuthArea(); showToast('Você saiu da sua conta.'); goToTab('home'); }
+async function logout(){ resetNearby(); kitLocation = null; kitLookup++; try{ await API.post('/auth/logout'); }catch(e){} currentUser = null; unlockedRecipes.clear(); subscribedChefs.clear(); D = null; window.draftRecipes = []; adminData = null; renderAuthArea(); showToast('Você saiu da sua conta.'); goToTab('home'); }
 
 /* ---------- login e cadastro (RF01 / RF05) ---------- */
 function localModeMessage(){
@@ -141,21 +141,44 @@ function toggleStep(el){ el.classList.toggle('done'); }
 
 /* ---------- pagamento simulado (RF03 / RN05) ---------- */
 const money = n => 'R$ ' + Number(n).toFixed(2).replace('.', ',');
+let paymentInProgress = false;
+
 function openPayment(ctx){
-  if(payCtx) return;
-  payCtx = ctx; payMetodo = 'pix'; payCupom = ''; payCardScenario = 'approved';
-  const b = document.createElement('div'); b.className = 'modal-backdrop'; b.id = 'payBackdrop'; b.innerHTML = '<div class="modal-box" id="payBox"></div>';
-  b.addEventListener('click', ev => { if(ev.target === b) closePayment(); });
-  document.body.appendChild(b); paintPayment();
+  if(paymentInProgress) return;
+  payCtx = { ...ctx, from:{ page:currentPage, id:currentId } };
+  payMetodo = 'pix'; payCupom = ''; payCardScenario = 'approved';
+  goToTab('payment');
 }
-function closePayment(){ if(document.getElementById('payBtn')?.disabled) return; const b = document.getElementById('payBackdrop'); if(b) b.remove(); payCtx = null; }
+
+function renderPayment(){
+  if(!payCtx || currentUser?.kind !== 'amador'){
+    return infoWrap('<h1>Pagamento de demonstração</h1><p>Abra uma receita ou um kit para iniciar uma compra simulada.</p><a href="#recipes" class="btn-primary">Ver receitas</a>');
+  }
+  return `<main class="auth-wrap payment-page"><div class="auth-card">
+    <h1 class="auth-title">Pagamento de demonstração</h1>
+    <p class="auth-sub">${esc(payCtx.title)}</p>
+    <p class="note-box">Nenhum valor será cobrado. Use apenas opções de teste. O GastroMatch registra o resultado no seu histórico.</p>
+    <div id="payBox">${paymentFormHtml()}</div>
+    <p class="auth-sub"><a class="link-inline" href="#privacy" target="_blank" rel="noopener">Privacidade e dados do pagamento</a></p>
+  </div></main>`;
+}
+
+function closePayment(){
+  if(paymentInProgress || !payCtx) return;
+  const {page, id} = payCtx.from;
+  payCtx = null;
+  goTo(page, id, true);
+}
+
 function payTotal(){ return Checkout.total(payCtx.amount, payCupom); }
 function paintPayment(msg){
   const box = document.getElementById('payBox'); if(!box) return;
+  box.innerHTML = paymentFormHtml(msg);
+}
+function paymentFormHtml(msg){
   const discount = payCtx.amount - payTotal();
-  box.innerHTML = `<h3>Pagamento de demonstração</h3><p class="auth-sub">${payCtx.title}</p>
-    <p class="auth-sub">Nenhum valor será cobrado.</p>
-    <div class="chip-row" role="group" aria-label="Forma de pagamento">
+  const busy = paymentInProgress ? 'disabled' : '';
+  return `<div class="chip-row" role="group" aria-label="Forma de pagamento">
       <button type="button" class="chip ${payMetodo === 'pix' ? 'on' : ''}" aria-pressed="${payMetodo === 'pix'}" onclick="selectPayMethod('pix')">Pix</button>
       <button type="button" class="chip ${payMetodo === 'cartao' ? 'on' : ''}" aria-pressed="${payMetodo === 'cartao'}" onclick="selectPayMethod('cartao')">Cartão</button>
     </div>
@@ -170,9 +193,9 @@ function paintPayment(msg){
     ${discount > 0 ? `<div class="kit-line"><span>Subtotal</span><span>${money(payCtx.amount)}</span></div>
       <div class="kit-line"><span>Desconto (${esc(payCupom)})</span><span>−${money(discount)}</span></div>` : ''}
     <div class="total-row"><span>Total simulado</span><b>${money(payTotal())}</b></div>
-    <div id="payError" role="status">${msg || ''}</div>
+    <div id="payError" role="status" tabindex="-1">${msg || ''}</div>
     <div class="modal-actions"><button type="button" class="cancel" onclick="closePayment()">Cancelar</button>
-      <button type="button" class="submit" id="payBtn" onclick="confirmPayment()">Simular pagamento</button></div>`;
+      <button type="button" class="submit" id="payBtn" onclick="confirmPayment()" ${busy}>${paymentInProgress ? 'Processando…' : 'Simular pagamento'}</button></div>`;
 }
 function selectPayMethod(method){
   const coupon = document.getElementById('payCupom').value;
@@ -196,7 +219,7 @@ function applyCupom(){
 async function confirmPayment(){
   const c = payCtx;
   const btn = document.getElementById('payBtn');
-  if(!c || btn.disabled) return;
+  if(!c || paymentInProgress || !btn || btn.disabled) return;
   const couponInput = document.getElementById('payCupom');
   const error = document.getElementById('payError');
   if(couponInput.value.trim().toUpperCase() !== payCupom){
@@ -205,30 +228,43 @@ async function confirmPayment(){
     return;
   }
   const fieldset = document.getElementById('payBox');
+  paymentInProgress = true;
   btn.disabled = true;
-  btn.textContent = 'Processando...';
+  btn.textContent = 'Processando…';
   fieldset.inert = true;
   try{
     await API.post('/checkout', { ...c.body, amount:c.amount, metodo:payMetodo, cardScenario:payMetodo === 'cartao' ? payCardScenario : undefined, cupom:payCupom });
   }catch(e){
-    error.innerHTML = fmtErr(e.status === 402 ? { message:'Erro 402: ' + e.message } : e);
+    if(currentPage !== 'payment'){ payCtx = null; return; }
+    const message = fmtErr(e.status === 402 ? { message:'Erro 402: ' + e.message } : e);
+    paymentInProgress = false;
+    paintPayment(message);
+    document.getElementById('payError')?.focus();
     return;
   }finally{
+    paymentInProgress = false;
     fieldset.inert = false;
     btn.disabled = false;
     btn.textContent = 'Simular pagamento';
   }
 
-  closePayment();
+  payCtx = null;
+  let synchronized = true;
   try{ await loadSession(); }
-  catch(e){ showToast('Operação registrada. Recarregue a página para atualizar a conta.'); return; }
-  showToast(c.okMsg);
-  if(c.after) c.after(); else render();
+  catch(e){ synchronized = false; }
+  if(currentPage !== 'payment') return;
+  if(c.body.type === 'kit') goTo('profile', null, true);
+  else goTo(c.from.page, c.from.id, true);
+  if(c.body.type === 'receita' && unlockedRecipes.has(c.body.refId)){
+    document.querySelector('.detail-main .tabs button:nth-child(2)')?.click();
+  }
+  showToast(synchronized ? c.okMsg : 'Operação registrada. Recarregue a página para atualizar a conta.');
 }
 function buyRecipe(id){
   requireLogin(() => {
     if(currentUser.kind !== 'amador'){ showToast('Somente contas de cozinheiro amador compram receitas.'); return; }
-    const r = recipeById(id);
+    const r = findRecipe(id);
+    if(!r || isRecipeUnlocked(r)) return;
     openPayment({ title:'Acesso à receita: ' + r.name, amount:r.price, body:{ type:'receita', refId:id, chefId:r.chef }, okMsg:'Pagamento aprovado. Receita liberada.' });
   });
 }
@@ -251,7 +287,7 @@ function startKitPayment(recipeId){
   }
   const cep = retirada ? '' : kitLocation.cep;
   const origin = retirada ? undefined : kitLocation.coords;
-  openPayment({ title:'Kit de ingredientes: ' + r.name, amount:r.kitPrice, okMsg:'Pedido simulado registrado. Consulte o status no seu perfil.', after:() => goToTab('community'),
+  openPayment({ title:'Kit de ingredientes: ' + r.name, amount:r.kitPrice, okMsg:'Pedido simulado registrado. Consulte o status no seu perfil.',
     body:{ type:'kit', refId:recipeId, chefId:r.chef, entrega: retirada ? 'retirada' : 'entrega', slot, cep, origin, termo:true } });
 }
 
@@ -368,7 +404,7 @@ function renderNewRecipe(id){
     <div class="field"><label for="nrPassos">Modo de preparo (um passo por linha)</label><textarea id="nrPassos" rows="4">${esc((r.instrucoes || []).join('\n'))}</textarea></div>
     <div class="field"><label for="nrVideo">Link da videoaula (opcional)</label>
       <input id="nrVideo" value="${esc(r.video)}" placeholder="https://..." inputmode="url" maxlength="4096" aria-describedby="nrVideoHint" oninput="document.getElementById('nrVideoPreview').replaceChildren()">
-      <small class="hint" id="nrVideoHint">Cole o link de um vídeo do YouTube ou Vimeo, ou use um link HTTPS direto para MP4 ou WebM.</small>
+      <small class="hint" id="nrVideoHint">Use o link de um vídeo público ou não listado, com incorporação permitida. Publique apenas conteúdo seu ou que você tem autorização para compartilhar.</small>
       <button class="tiny-btn" type="button" onclick="previewRecipeVideo()">Testar videoaula</button>
       <div id="nrVideoPreview" aria-live="polite"></div>
     </div>
@@ -391,7 +427,7 @@ function previewRecipeVideo(){
     preview.innerHTML = fmtErr({ message:field.value.trim() ? LinksVideo.message : 'Cole o link da videoaula para testar.' });
     return;
   }
-  preview.innerHTML = videoPlayerHtml(source);
+  mountLessonVideo(preview, source);
 }
 async function publishRecipe(asDraft){
   const g = id => document.getElementById(id).value;
@@ -460,7 +496,7 @@ function switchTab(name, el){
   if(name === 'video' && panel.dataset.recipe) loadLessonVideo(panel, panel.dataset.recipe);
   else {
     panel.querySelector('video')?.pause();
-    if(panel.dataset.recipe && panel.querySelector('iframe')){
+    if(panel.dataset.recipe && panel.querySelector('iframe, video')){
       panel.replaceChildren();
       delete panel.dataset.state;
     }
@@ -508,6 +544,8 @@ function nearbyHtml(){
       <button type="submit" class="tiny-btn">Buscar endereço</button>
       <button type="button" class="tiny-btn alt" onclick="nearbyGeo()">Usar minha localização</button>
     </form>
+    <p class="location-note">O CEP é consultado na BrasilAPI. Se informar o número, a rua, a cidade e o número são consultados no Photon. A opção de localização pede permissão ao navegador e calcula a distância nesta aba.</p>
+    <button class="link-inline" type="button" onclick="clearNearby()">Limpar localização</button>
     <div id="nearby-list">${nearbyListHtml()}</div>`;
 }
 function paintNearby(){ const el = document.getElementById('nearby-list'); if(el) el.innerHTML = nearbyListHtml(); }
@@ -518,6 +556,16 @@ function invalidateNearby(){
   N.origin = null;
   N.message = '';
   paintNearby();
+}
+function resetNearby(){
+  N.request++;
+  N.cep = ''; N.number = ''; N.origin = null; N.message = '';
+}
+function clearNearby(){
+  document.getElementById('nearCep').value = '';
+  document.getElementById('nearNumber').value = '';
+  invalidateNearby();
+  document.getElementById('nearCep').focus();
 }
 async function nearbyCep(){
   invalidateNearby();

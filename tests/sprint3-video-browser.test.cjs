@@ -83,6 +83,7 @@ async function signIn(page, email, password){
     await creator.route(sample, route => route.fulfill({path:path.resolve(__dirname,'../assets/risoto-demo.webm'),contentType:'video/webm'}));
     await creator.locator('#nrVideo').fill(sample);
     await creator.getByRole('button',{name:'Testar videoaula'}).click();
+    await creator.locator('#nrVideoPreview').getByRole('button',{name:'Carregar vídeo aqui'}).click();
     const preview = creator.locator('#nrVideoPreview video');
     await preview.evaluate(video => video.play());
     await creator.waitForFunction(() => document.querySelector('#nrVideoPreview video').currentTime > 0.25);
@@ -92,6 +93,8 @@ async function signIn(page, email, password){
     await creator.route(embed, route => route.fulfill({body:'<title>Player Vimeo de teste</title>',contentType:'text/html'}));
     await creator.locator('#nrVideo').fill('https://vimeo.com/123456789/hash123');
     await creator.getByRole('button',{name:'Testar videoaula'}).click();
+    assert.equal(await creator.locator('#nrVideoPreview iframe').count(),0);
+    await creator.locator('#nrVideoPreview').getByRole('button',{name:'Carregar vídeo aqui'}).click();
     assert.equal(await creator.locator('#nrVideoPreview iframe').getAttribute('src'),embed);
     await creator.getByRole('button',{name:'Salvar rascunho',exact:true}).click();
     const row = creator.locator('#dash-root tr').filter({hasText:'Aula teste GastroMatch'});
@@ -100,6 +103,7 @@ async function signIn(page, email, password){
     await row.getByText('PUBLICADA',{exact:true}).waitFor();
     await row.getByText('ver',{exact:true}).click();
     await creator.getByRole('button',{name:'Vídeo',exact:true}).click();
+    await creator.getByRole('button',{name:'Carregar vídeo aqui'}).click();
     assert.equal(await creator.locator('[data-p="video"] iframe').getAttribute('src'),embed);
     const section = new URL(creator.url()).hash.slice(1);
     console.log('PASS  Prévia reproduziu um WebM. Link Vimeo, rascunho, publicação e visualização pelo criador.');
@@ -128,8 +132,11 @@ async function signIn(page, email, password){
     await buyer.locator('#payBox').getByRole('button',{name:'Pix',exact:true}).click();
     await buyer.locator('#payBtn').click();
     await buyer.locator('#payBox').waitFor({state:'detached'});
-    await buyer.locator('.unlocked-recipe-body').waitFor();
-    await buyer.getByRole('button',{name:'Vídeo',exact:true}).click();
+    const lesson = buyer.locator('[data-p="video"]');
+    await lesson.getByRole('link',{name:'Abrir no YouTube'}).waitFor();
+    assert.equal(await lesson.locator('iframe').count(),0);
+    assert.equal(await lesson.getByRole('link',{name:'Abrir no YouTube'}).getAttribute('href'),'https://www.youtube.com/watch?v=abcdefghijk');
+    await lesson.getByRole('button',{name:'Carregar vídeo aqui'}).click();
     assert.equal(await buyer.locator('[data-p="video"] iframe').getAttribute('src'),'https://www.youtube-nocookie.com/embed/abcdefghijk');
     assert.ok(await buyer.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
     await buyer.getByRole('button',{name:'Receita',exact:true}).click();
@@ -156,7 +163,7 @@ async function signIn(page, email, password){
     await buyer.locator('#kitBuyBtn').click();
     await buyer.locator('#payBox').getByRole('button',{name:'Pix',exact:true}).click();
     await buyer.locator('#payBtn').click();
-    await buyer.waitForURL('**/#community');
+    await buyer.waitForURL('**/#profile');
     await open(buyer,'profile');
     await buyer.getByText(/Aproveitamento: Use o arroz restante/).waitFor();
     console.log('PASS  Kit mostra porções e orientação no checkout e guarda a orientação no pedido.');

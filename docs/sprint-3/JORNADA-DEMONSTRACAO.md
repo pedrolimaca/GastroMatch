@@ -19,9 +19,9 @@ O modo de demonstração abre um cardápio fictício no navegador. A sessão e o
 
 ## Cozinheiro e pagamento
 
-1. Abra uma das receitas e clique no preço de acesso. Quando necessário, entre como cozinheiro ou crie uma conta de teste. A plataforma retorna à receita e abre o checkout.
+1. Abra uma das receitas e clique no preço de acesso. Quando necessário, entre como cozinheiro ou crie uma conta de teste. A plataforma abre a página **Pagamento de demonstração** com total, cupom e método.
 2. Em **Cartão**, selecione **Recusar cartão** e clique em **Simular pagamento**. A recusa fica no histórico e a aula continua bloqueada.
-3. Selecione **Pix**, aplique o cupom `GASTRO10` e simule novamente. No frango, o total cai de R$ 24,90 para R$ 22,41. A aprovação libera a aula, o passo a passo e a ficha técnica. Em **Cartão → Aprovar cartão**, a aprovação também é imediata.
+3. Selecione **Pix**, aplique o cupom `GASTRO10` e simule novamente. No frango, o total cai de R$ 24,90 para R$ 22,41. A aprovação retorna à receita e abre a aba **Vídeo**, com as opções **Carregar vídeo aqui** e **Abrir no YouTube**. O passo a passo e a ficha técnica ficam na aba **Receita**. Em **Cartão → Aprovar cartão**, a aprovação também é imediata.
 4. A assinatura simulada do restaurante custa R$ 29 e libera as três receitas do catálogo. O kit do frango custa R$ 39,90 em pedido separado. Escolha retirada ou [verifique a distância do endereço](LOCALIZACAO.md) para entrega, aceite o termo e acompanhe o pedido no perfil. O restaurante pode confirmar a retirada pelo painel.
 
 O checkout de demonstração não solicita número de cartão e não emite QR Code. Para cobrar de verdade, a plataforma precisa de uma conta em um provedor de pagamentos e de integração que confirme o pagamento no servidor antes de liberar o acesso.

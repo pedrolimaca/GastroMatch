@@ -379,17 +379,28 @@ function renderTerms(){
     <div class="note-box">Este texto descreve o funcionamento do protótipo e não substitui termos jurídicos definitivos. Os pagamentos são simulados e nenhuma cobrança real é feita.</div>
     <h2>Contas</h2><ul><li>Há três tipos de conta: cozinheiro, criador (chef ou restaurante) e administrador.</li><li>Você é responsável pelas informações do seu cadastro e pela guarda da sua senha.</li></ul>
     <h2>Criadores de conteúdo</h2><ul><li>O perfil só é publicado após a curadoria, mediante diploma válido ou CNPJ ativo.</li><li>Quem vende kits deve aceitar o termo de conformidade sanitária para manipulação e transporte de alimentos.</li><li>O criador define o raio de entrega, de 1 a 15 km, e responde às dúvidas sobre as próprias receitas.</li></ul>
-    <h2>Compras</h2><ul><li>É possível comprar uma receita, assinar o catálogo de um chef ou pedir um kit de ingredientes.</li><li>Kits só são entregues dentro do raio do criador; fora dele, a retirada no local fica disponível.</li><li>Vídeos e fichas de receita têm marca d'água e não podem ser redistribuídos.</li></ul>
+    <h2>Compras</h2><ul><li>É possível comprar uma receita, assinar o catálogo de um chef ou pedir um kit de ingredientes.</li><li>O pedido de kit também é simulado. O raio define a opção de entrega de teste e a retirada fica disponível.</li><li>As fichas em PDF identificam a conta que as baixou. Videoaulas de terceiros seguem as regras e permissões do provedor.</li></ul>
     <h2>Comunidade</h2><p>Ao publicar fotos, notas e comentários, você declara ser autor do conteúdo e concorda em manter um ambiente respeitoso.</p>`);
 }
 function renderPrivacy(){
-  const mode = typeof API !== 'undefined' ? API.mode() : 'local', local = mode === 'local';
-  return infoWrap(`<h1>Política de privacidade</h1><p class="lead">Quais dados o GastroMatch guarda e para quê.</p>
-    <div class="note-box">Este texto descreve o funcionamento do protótipo e não substitui uma política de privacidade definitiva.</div>
-    <h2>Dados que coletamos</h2><ul><li>Nome, e-mail e senha (a senha é guardada de forma criptografada, nunca em texto puro).</li><li>Para criadores: tipo de perfil, nome do documento enviado e raio de entrega.</li><li>Pedidos, pagamentos simulados, receitas liberadas, assinaturas e publicações na comunidade.</li></ul>
-    <h2>Onde ficam os dados</h2><p>${local ? 'Nesta versão, os dados ficam salvos apenas no seu navegador e não são enviados a nenhum servidor.' : mode === 'supabase' ? 'Os dados ficam no banco de dados do projeto (Supabase), com acesso restrito por regras de segurança.' : 'Os dados ficam no banco de dados do servidor do projeto.'} Dados de cartão não são armazenados.</p>
-    <h2>Para que usamos</h2><p>Para identificar você, liberar o conteúdo que você comprou, calcular a entrega dos kits e mostrar suas atividades no perfil.</p>
-    <h2>Seus direitos</h2><p>Na tela de <span class="link-inline" onclick="goAccount()">perfil</span> você pode atualizar seu nome e sua senha, sair da conta a qualquer momento e <b>excluir sua conta junto com todos os seus dados</b>. A exclusão é permanente e pede a sua senha para confirmar.</p>`);
+  const mode = API.mode();
+  const storage = {
+    local:'Os dados da conta de demonstração ficam no armazenamento deste navegador. Use informações fictícias.',
+    supabase:'A conta e os dados da plataforma são mantidos no Supabase. O Supabase Auth gerencia a autenticação.',
+    servidor:'A conta e o histórico são mantidos no banco SQLite do servidor da aplicação.',
+  };
+  return infoWrap(`<h1>Privacidade</h1><p class="lead">Como o GastroMatch usa dados no protótipo acadêmico.</p>
+    <h2>Conta e comunidade</h2>
+    <p>Usamos nome, e-mail e credenciais para criar a conta e permitir acesso. No cadastro de criador, usamos o tipo de perfil, o nome do arquivo do comprovante e o raio de entrega para curadoria. Fotos, avaliações e comentários publicados na comunidade ficam visíveis a outros visitantes.</p>
+    <p>${storage[mode]}</p>
+    <h2>Pagamento e pedidos de teste</h2>
+    <p>Registramos item, método, valor e resultado da simulação junto à conta para liberar conteúdo e mostrar o histórico. Nenhuma cobrança é feita e o formulário dispensa números de cartão, dados bancários e chaves Pix. Ao confirmar um pedido de entrega simulado, o CEP fica no histórico.</p>
+    <h2>Endereço e localização</h2>
+    <p>Ao consultar um endereço, o navegador envia o CEP à BrasilAPI. Ao informar o número, consulta o Photon com rua, cidade e número. A busca de restaurantes fica na memória da aba e pode ser apagada em <a href="#nearby">Limpar localização</a>. A posição do aparelho é opcional e depende da autorização do navegador.</p>
+    <h2>Vídeos e serviços externos</h2>
+    <p>Para as videoaulas, o player externo só carrega quando você escolhe <strong>Carregar vídeo aqui</strong>. O provedor pode receber dados técnicos, como seu IP. O link para o YouTube abre o vídeo na própria plataforma. Algumas imagens e fontes também podem ser carregadas de serviços externos.</p>
+    <h2>Dados da sua conta</h2>
+    <p>No <a href="#profile">perfil</a> você pode consultar sua atividade, atualizar nome e senha e, em contas elegíveis, solicitar a exclusão da conta. No modo demonstração, também é possível limpar os dados do site pelas configurações do navegador. Evite postar dados pessoais em issues públicas do projeto.</p>`);
 }
 
 /* ganchos executados depois que uma tela é desenhada */
