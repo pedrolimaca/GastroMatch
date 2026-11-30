@@ -71,6 +71,11 @@ async function api(path, body, token){
     await page.locator('#payBox').getByRole('button',{name:'Aplicar',exact:true}).click();
     assert.match(await page.locator('#payBox .total-row').textContent(), /31,41/);
     await page.locator('#payBtn').click();
+    const video = page.locator('[data-p="video"]');
+    await video.getByRole('link',{name:'Abrir no YouTube'}).waitFor();
+    assert.equal(await video.getByRole('link',{name:'Abrir no YouTube'}).getAttribute('href'),'https://www.youtube.com/watch?v=ud5T6J7NCF8');
+    assert.equal(await video.locator('iframe').count(),0);
+    await page.getByRole('button',{name:'Receita',exact:true}).click();
     await page.locator('.unlocked-recipe-body').waitFor();
     await screenshot(page,'03-modo-cozinha');
     console.log('PASS  Cadastro, cartão recusado, PIX simulado com cupom e modo cozinha liberado.');
@@ -107,7 +112,7 @@ async function api(path, body, token){
     await purchase.click();
     await page.locator('#payBox').getByRole('button',{name:'Pix',exact:true}).click();
     await page.locator('#payBtn').click();
-    await page.waitForURL('**/#community');
+    await page.waitForURL('**/#profile');
     console.log('PASS  CEP fora do raio, troca de modalidade, retirada e checkout móvel a 390 px.');
 
     await page.goto(new URL('/#profile',origin).href);

@@ -13,7 +13,7 @@ Exemplo de teste: o CEP **12020-050**, sem número, retorna um ponto de referên
 
 - [BrasilAPI CEP v2](https://brasilapi.com.br/docs#tag/CEP-V2) consulta o CEP. Sem número, a distância usa o ponto de referência da rua retornado pelo serviço.
 - [Photon](https://github.com/komoot/photon/blob/master/docs/api-v1.md) consulta a combinação de rua, cidade e número. Quando não há correspondência, o site mostra o erro. A busca não salta para um centro de cidade.
-- A origem da busca fica em memória na aba. A consulta externa usa os dados necessários ao endereço e o recurso de localização do aparelho segue a permissão do navegador.
+- A origem da busca fica em memória na aba. Use **Limpar localização** para apagar a origem e as distâncias da tela. A consulta externa usa os dados necessários ao endereço e o recurso de localização do aparelho segue a permissão do navegador.
 - A estimativa usa linha reta, sem rota ou tempo de trânsito. Estabelecimentos sem coordenadas cadastradas não recebem uma distância inventada.
 
 ## Checkout no Supabase

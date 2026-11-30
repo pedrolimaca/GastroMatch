@@ -160,7 +160,13 @@ let currentId = null;
 function pushHistory(page, id){
   try{ history.pushState({page, id}, '', '#'+page+(id ? ('/'+id) : '')); }catch(e){ /* sandboxed iframe: ignore */ }
 }
-function goTo(page, id){ currentPage=page; currentId=id; pushHistory(page,id); render(); }
+function goTo(page, id, replace = false){
+  currentPage = page;
+  currentId = id;
+  if(replace) history.replaceState({ page, id }, '', '#' + page + (id ? '/' + id : ''));
+  else pushHistory(page, id);
+  render();
+}
 function goToTab(page){ currentPage=page; currentId=null; pushHistory(page,null); render(); }
 function goBack(){
   try{ history.back(); }catch(e){ currentPage='home'; currentId=null; render(); }
@@ -221,7 +227,7 @@ function updateActiveTab(){
   const btActive = bt ? bt.querySelector('.bt-item.active') : null;
   const btIndicator = document.getElementById('btIndicator');
   if (bt && btActive && btIndicator){ btIndicator.style.left=btActive.offsetLeft+'px'; btIndicator.style.width=btActive.offsetWidth+'px'; }
-  if (bt) bt.style.display = (currentPage === 'recipe' || currentPage==='login' || currentPage.startsWith('register') || currentPage==='checkout') ? 'none' : '';
+  if (bt) bt.style.display = (currentPage === 'recipe' || currentPage==='login' || currentPage.startsWith('register') || ['checkout', 'payment'].includes(currentPage)) ? 'none' : '';
 }
 
 function toggleChip(el){ el.parentElement.querySelectorAll('.chip').forEach(c=>c.classList.remove('on')); el.classList.add('on'); }
@@ -466,9 +472,43 @@ function renderHome(){
 }
 
 /* -------- aba "Vídeo" da receita -------- */
+const risotoReference = 'https://www.youtube.com/watch?v=ud5T6J7NCF8';
+
+function externalVideoLink(source){
+  const label = source.provider ? 'Abrir no ' + source.provider : 'Abrir na origem';
+  return `<a class="link-inline" href="${esc(source.url)}" target="_blank" rel="noopener noreferrer">${label}</a>`;
+}
+
+function mountLessonVideo(container, source, poster){
+  const provider = source.provider || 'o site que hospeda o vídeo';
+  function showOptions(){
+    const canPlayHere = source.type !== 'external';
+    container.innerHTML = `<div class="lesson-video">
+      <p>Ao abrir o vídeo, ${esc(provider)} pode receber seu endereço IP e dados do navegador.</p>
+      <div class="lesson-video-actions">
+        ${canPlayHere ? '<button class="tiny-btn" type="button" data-play-video>Carregar vídeo aqui</button>' : ''}
+        ${externalVideoLink(source)}
+      </div>
+    </div>`;
+    container.querySelector('[data-play-video]')?.addEventListener('click', () => {
+      container.innerHTML = videoPlayerHtml(source, poster);
+      const button = document.createElement('button');
+      button.className = 'link-inline';
+      button.type = 'button';
+      button.textContent = 'Fechar player';
+      button.addEventListener('click', () => {
+        showOptions();
+        container.querySelector('[data-play-video]')?.focus();
+      });
+      container.append(button);
+      button.focus();
+    });
+  }
+  showOptions();
+}
+
 function videoPlayerHtml(source, poster = ''){
-  const alternative = source.url
-    ? `<a class="link-inline" href="${esc(source.url)}" target="_blank" rel="noopener">Abrir vídeo na origem</a>` : '';
+  const alternative = source.url ? externalVideoLink(source) : '';
   if(source.type === 'embed') return `<div class="lesson-video">
     <iframe title="Player da videoaula" src="${esc(source.src)}" allow="fullscreen; picture-in-picture"
       referrerpolicy="strict-origin-when-cross-origin" allowfullscreen></iframe>
@@ -489,12 +529,26 @@ async function loadLessonVideo(panel, id){
   panel.dataset.state = 'loading';
   panel.innerHTML = '<p role="status">Carregando videoaula…</p>';
   try{
-    const original = recipe.legacyVideo || (await API.get('/recipes/' + id + '/video')).video;
+    const original = id === 'risoto-funghi' ? risotoReference
+      : recipe.legacyVideo || (await API.get('/recipes/' + id + '/video')).video;
     const source = LinksVideo.parse(original, true);
     if(!panel.isConnected) return;
     panel.dataset.state = 'loaded';
-    panel.innerHTML = source ? videoPlayerHtml(source, recipe.img) + (recipe.videoCredit ? '<p class="photo-credit">' + esc(recipe.videoCredit) + '</p>' : '')
-      : '<div class="locked-box"><b>Videoaula indisponível</b>O link desta aula precisa ser atualizado pelo criador.</div>';
+    if(!source){
+      panel.innerHTML = '<div class="locked-box"><b>Videoaula indisponível</b>O link desta aula precisa ser atualizado pelo criador.</div>';
+      return;
+    }
+    panel.replaceChildren();
+    const credit = id === 'risoto-funghi' ? 'Aula complementar: Fórmula do Risoto, de Rita Lobo (Panelinha).' : recipe.videoCredit;
+    if(credit){
+      const caption = document.createElement('p');
+      caption.className = 'photo-credit';
+      caption.textContent = credit;
+      panel.append(caption);
+    }
+    const player = document.createElement('div');
+    panel.append(player);
+    mountLessonVideo(player, source, recipe.img);
   }catch(e){
     if(!panel.isConnected) return;
     delete panel.dataset.state;
@@ -505,9 +559,9 @@ async function loadLessonVideo(panel, id){
 }
 
 function lessonTabHtml(recipe, unlocked){
-  if(recipe.id === 'risoto-funghi') return '<p class="auth-sub">Demonstração ilustrada · Risoto de funghi</p>'
+  if(recipe.id === 'risoto-funghi' && !unlocked) return '<p class="auth-sub">Demonstração ilustrada · Risoto de funghi</p>'
     + videoPlayerHtml({ type:'file', src:'assets/risoto-demo.webm' }, recipe.img);
-  if(!recipe.hasVideo) return '<div class="locked-box"><b>Videoaula em breve</b>O criador ainda não adicionou um vídeo a esta receita.</div>';
+  if(!recipe.hasVideo && recipe.id !== 'risoto-funghi') return '<div class="locked-box"><b>Videoaula em breve</b>O criador ainda não adicionou um vídeo a esta receita.</div>';
   if(!unlocked) return '<div class="locked-box"><b>Videoaula exclusiva</b>Desbloqueie a receita ou assine o catálogo para assistir.</div>';
   return '';
 }
@@ -554,7 +608,7 @@ function renderRecipe(id){
         <button type="button" aria-pressed="false" onclick="switchTab('avaliacoes',this)">Avaliações</button>
       </div>
       <div class="tab-panel" data-p="receita">${bodyHtml}</div>
-      <div class="tab-panel" data-p="video" ${unlocked && r.hasVideo ? `data-recipe="${esc(r.id)}"` : ''} hidden>${lessonTabHtml(r, unlocked)}</div>
+      <div class="tab-panel" data-p="video" ${unlocked && (r.hasVideo || r.id === 'risoto-funghi') ? `data-recipe="${esc(r.id)}"` : ''} hidden>${lessonTabHtml(r, unlocked)}</div>
       <div class="tab-panel" data-p="avaliacoes" hidden>${reviewsHtml(r)}</div>
     </div>
     <div class="purchase-panel">
@@ -642,7 +696,7 @@ function renderChef(id){
   return `<div class="wrap" style="padding-top:120px">
   <button class="back-link" onclick="goBack()"><svg class="icon" style="width:14px;height:14px" viewBox="0 0 24 24"><line x1="19" y1="12" x2="5" y2="12"/><polyline points="12 19 5 12 12 5"/></svg> voltar</button>
   <div class="cover photo">${photoHtml(c.cover)}</div>
-  <div class="chef-head"><div class="avatar">${c.initial}</div><div><p class="chef-name">${c.name}</p><div class="verified">Curadoria aprovada · ${c.city}</div></div></div>
+  <div class="chef-head"><div class="avatar">${c.initial}</div><div><p class="chef-name">${c.name}</p><div class="verified">${id === Demo.restaurant.chefId ? 'Restaurante fictício' : 'Curadoria aprovada'} · ${c.city}</div></div></div>
   <div class="stat-row"><div><b>${catalog.length}</b><small>receitas</small></div><div><b>${c.stats.alunos}</b><small>alunos</small></div><div><b>${c.stats.avaliacao}</b><small>avaliação</small></div></div>
   <p class="bio">${c.bio}</p>
   <p><a href="#nearby" class="link-inline">Calcular distância do meu endereço</a></p>
@@ -712,6 +766,7 @@ function renderCheckout(id){
   <h2 style="font-family:'Fraunces',serif;font-size:22px;font-weight:500;margin:0 0 20px">Kit, ${r.name}</h2>
   <div class="checkout-layout" style="margin-bottom:70px">
     <div class="checkout-main">
+      <p class="note-box">Kit demonstrativo. Para validar o raio por endereço, use dados de teste ou escolha retirada.</p>
       <div class="addr-box">
         <div class="addr-top"><span>Endereço de entrega</span></div>
         <div class="near-form">
@@ -719,6 +774,7 @@ function renderCheckout(id){
           <input id="deliveryNumber" inputmode="numeric" maxlength="9" placeholder="Número (opcional)" aria-label="Número de entrega" value="${esc(N.number)}" oninput="refreshKitDelivery()">
           <button class="tiny-btn" onclick="checkCep('${r.id}')">Verificar raio</button>
         </div>
+        <p class="location-note">A busca por CEP e número usa BrasilAPI e Photon. Ao confirmar a entrega simulada, o CEP fica no histórico do pedido.</p>
         <div id="geoResult" role="status">${deliveryCoordinatesAvailable && GEO.coordsOf(r.chef) ? 'Verifique o endereço para consultar o raio de entrega.' : 'Entrega por endereço indisponível. Escolha retirar no local.'}</div>
         <div id="outOfRangeBox" style="display:none; margin-top:10px; font-size:12px; color:var(--ink-soft)">Você ainda pode <span class="link-inline" onclick="goTo('recipe','${r.id}')">comprar apenas a aula em vídeo</span> ou retirar no estabelecimento.</div>
       </div>
@@ -891,10 +947,11 @@ function renderRegisterAmador(){
     <button class="back-link" onclick="goToTab('register-choice')"><svg class="icon" style="width:14px;height:14px" viewBox="0 0 24 24"><line x1="19" y1="12" x2="5" y2="12"/><polyline points="12 19 5 12 12 5"/></svg> voltar</button>
     <h1 class="auth-title">Cadastro, Cozinheiro Amador</h1>
     ${localModeMessage()}
-    <p class="auth-sub">Registro simples - navegue pelo catálogo, compre aulas e kits.</p>
+    <p class="auth-sub">Crie uma conta de teste para navegar pelo catálogo, simular compras e publicar avaliações.</p>
     <div class="field"><label>Nome</label><input id="regName" placeholder="Seu nome completo"></div>
     <div class="field"><label>E-mail</label><input id="regEmail" type="email" placeholder="voce@email.com"></div>
     <div class="field"><label>Senha</label><input id="regPass" type="password" placeholder="mín. 6 caracteres"></div>
+    <p class="location-note">O e-mail identifica sua conta. <a class="link-inline" href="#privacy" target="_blank" rel="noopener">Como usamos seus dados</a></p>
     <div id="regError"></div>
     <button class="auth-submit" onclick="doRegisterAmador()">Criar conta</button>
     <p class="auth-switch">Já tem conta? <span class="link-inline" onclick="goToTab('login')">Entrar</span></p>
@@ -918,6 +975,7 @@ function renderRegisterCriador(){
       <input type="file" id="regCDoc" accept="application/pdf,image/*" style="display:none" onchange="markDocAttached()">
     </div>
     <div class="checkbox-row"><input type="checkbox" id="regCSanit"><label for="regCSanit">Declaro ciência e aceito o Termo de Conformidade Sanitária para manipulação e transporte de ingredientes frescos.</label></div>
+    <p class="location-note">Use um comprovante fictício. A curadoria recebe apenas o nome do arquivo. <a class="link-inline" href="#privacy" target="_blank" rel="noopener">Como usamos seus dados</a></p>
     <div id="regCError"></div>
     <button class="auth-submit" onclick="doRegisterCriador()">Enviar cadastro para curadoria</button>
     <p class="auth-switch">Já tem conta? <span class="link-inline" onclick="goToTab('login')">Entrar</span></p>
@@ -931,11 +989,12 @@ function markDocAttached(){
   drop.textContent = '' + (f ? f.name : 'arquivo anexado');
 }
 
-const pageRenderers = { home:renderHome, recipe:renderRecipe, chef:renderChef, checkout:renderCheckout, community:renderCommunity, dashboard:renderDashboard,
+const pageRenderers = { home:renderHome, recipe:renderRecipe, chef:renderChef, checkout:renderCheckout, payment:renderPayment, community:renderCommunity, dashboard:renderDashboard,
   recipes:renderRecipes, nearby:renderNearby, profile:renderProfile, help:renderHelp, contact:renderContact, terms:renderTerms, privacy:renderPrivacy,
   login:renderLogin, 'register-choice':renderRegisterChoice, 'register-amador':renderRegisterAmador, 'register-criador':renderRegisterCriador, 'new-recipe':renderNewRecipe, admin:renderAdmin };
 
 function render(){
+  if(currentPage !== 'payment' && !paymentInProgress) payCtx = null;
   const el = document.getElementById('content');
   el.classList.remove('page-in');
   void el.offsetWidth;

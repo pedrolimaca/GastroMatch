@@ -725,3 +725,11 @@ html[data-theme="dark"] .field input::placeholder, html[data-theme="dark"] .near
 .danger-btn:hover{ transform:translateY(-1px); }
 .danger-btn:disabled{ opacity:.6; cursor:wait; }
 html[data-theme="dark"] .danger-btn{ color:#1F1C17; }
+
+/* Consentimento de reprodução, busca e checkout simulado. */
+.lesson-video-actions{ display:flex; flex-wrap:wrap; gap:10px 16px; align-items:center; }
+.location-note{ font-size:12px; line-height:1.65; color:var(--ink-soft); margin:10px 0; }
+.payment-page{ max-width:570px; }
+.payment-page .auth-card > .auth-sub:last-child{ margin:18px 0 0; }
+.payment-page .modal-actions{ flex-wrap:wrap; }
+.payment-page #payCupom{ min-width:0; }

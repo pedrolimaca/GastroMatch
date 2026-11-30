@@ -17,14 +17,14 @@
         : first === 'watch' ? url.searchParams.get('v')
         : ['shorts', 'embed', 'live'].includes(first) && !extra ? second : null;
       if(!/^[\w-]{11}$/.test(id || '')) return null;
-      return { type:'embed', url:url.href, src:'https://www.youtube-nocookie.com/embed/' + id };
+      return { type:'embed', provider:'YouTube', url:'https://www.youtube.com/watch?v=' + id, src:'https://www.youtube-nocookie.com/embed/' + id };
     }
     if(vimeo.has(url.hostname)){
       const id = url.hostname === 'player.vimeo.com' && first === 'video' ? second : first;
       if(!/^\d+$/.test(id || '')) return null;
       const hash = url.searchParams.get('h') || (first === id ? second : '');
       if(hash && !/^[a-z0-9]+$/i.test(hash)) return null;
-      return { type:'embed', url:url.href, src:'https://player.vimeo.com/video/' + id + (hash ? '?h=' + hash : '') };
+      return { type:'embed', provider:'Vimeo', url:url.href, src:'https://player.vimeo.com/video/' + id + (hash ? '?h=' + hash : '') };
     }
     if(/\.(mp4|webm|ogv|ogg)$/i.test(url.pathname)) return { type:'file', url:url.href, src:url.href };
     return { type:'external', url:url.href };
