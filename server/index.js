@@ -236,8 +236,8 @@ route('POST', '/checkout', (b, p, ctx) => {
     const recipe = one(RECIPE_SQL + " WHERE r.id = ? AND r.status = 'PUBLICADA'", id.slice(1));
     return recipe && mRecipe(recipe);
   }, id => one("SELECT raio_entrega_km raio FROM criador_conteudo WHERE chef_id = ? AND status_validacao = 'APROVADO'", id), fail, GEO.distanceKm);
-  const metodo = b.metodo === 'pix' ? 'pix' : 'cartao', card = String(b.card || '').replace(/\s/g, '');
-  const recusado = metodo === 'cartao' && (!/^\d{13,19}$/.test(card) || /0000$/.test(card));
+  const metodo = b.metodo === 'pix' ? 'pix' : 'cartao';
+  const recusado = metodo === 'cartao' && !Checkout.cardApproved(b);
   const result = tx(() => {
     const tid = Number(run('INSERT INTO transacao_financeira (id_usuario,tipo,ref_id,chef_id,valor,metodo,cupom,status,http) VALUES (?,?,?,?,?,?,?,?,?)', u.id, b.type, refId, chefId, valor, metodo, cupom, recusado ? 'RECUSADA' : 'APROVADA', recusado ? 402 : 200).lastInsertRowid);
     if(recusado) return { tid, recusado:true };

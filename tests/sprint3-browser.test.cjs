@@ -61,13 +61,14 @@ async function api(path, body, token){
     await page.goto(new URL('/#recipe/risoto-funghi',origin).href);
     await page.locator('.detail-title').waitFor();
     await page.locator('.purchase-panel button', {hasText:'R$ 34,90'}).click();
-    await page.locator('#payCard').fill('4242424242420000');
+    await page.locator('#payBox').getByRole('button',{name:'Cartão',exact:true}).click();
+    await page.locator('#payCardScenario').selectOption('refused');
     await page.locator('#payBtn').click();
     await page.locator('#payError').getByText(/Erro 402/).waitFor();
     await screenshot(page,'02-pagamento-recusado');
-    await page.locator('#payBox').getByText('PIX',{exact:true}).click();
+    await page.locator('#payBox').getByRole('button',{name:'Pix',exact:true}).click();
     await page.locator('#payCupom').fill('GASTRO10');
-    await page.locator('#payBox').getByText('aplicar',{exact:true}).click();
+    await page.locator('#payBox').getByRole('button',{name:'Aplicar',exact:true}).click();
     assert.match(await page.locator('#payBox .total-row').textContent(), /31,41/);
     await page.locator('#payBtn').click();
     await page.locator('.unlocked-recipe-body').waitFor();
@@ -106,7 +107,7 @@ async function api(path, body, token){
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
     await screenshot(page,'04-retirada-mobile');
     await purchase.click();
-    await page.locator('#payBox').getByText('PIX',{exact:true}).click();
+    await page.locator('#payBox').getByRole('button',{name:'Pix',exact:true}).click();
     await page.locator('#payBtn').click();
     await page.waitForURL('**/#community');
     console.log('PASS  CEP fora do raio, troca de modalidade, retirada e checkout móvel a 390 px.');

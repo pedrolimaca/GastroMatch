@@ -144,7 +144,11 @@ const myOrders = [];                 // RF04 pedidos de kit
 
 function requireLogin(action){
   if(currentUser){ action(); return; }
-  pendingAfterLogin = action;
+  const page = currentPage, id = currentId;
+  pendingAfterLogin = () => {
+    goTo(page, id);
+    return action();
+  };
   showToast('Entre na sua conta para continuar.');
   goToTab('login');
 }
@@ -489,7 +493,7 @@ async function loadLessonVideo(panel, id){
     const source = LinksVideo.parse(original, true);
     if(!panel.isConnected) return;
     panel.dataset.state = 'loaded';
-    panel.innerHTML = source ? videoPlayerHtml(source, recipe.img)
+    panel.innerHTML = source ? videoPlayerHtml(source, recipe.img) + (recipe.videoCredit ? '<p class="photo-credit">' + esc(recipe.videoCredit) + '</p>' : '')
       : '<div class="locked-box"><b>Videoaula indisponível</b>O link desta aula precisa ser atualizado pelo criador.</div>';
   }catch(e){
     if(!panel.isConnected) return;
@@ -638,10 +642,12 @@ function renderChef(id){
   return `<div class="wrap" style="padding-top:120px">
   <button class="back-link" onclick="goBack()"><svg class="icon" style="width:14px;height:14px" viewBox="0 0 24 24"><line x1="19" y1="12" x2="5" y2="12"/><polyline points="12 19 5 12 12 5"/></svg> voltar</button>
   <div class="cover photo">${photoHtml(c.cover)}</div>
-  <div class="chef-head"><div class="avatar">${c.initial}</div><div><p class="chef-name">${c.name}</p><div class="verified">CNPJ verificado, ${c.city}</div></div></div>
-  <div class="stat-row"><div><b>${c.stats.receitas}</b><small>receitas</small></div><div><b>${c.stats.alunos}</b><small>alunos</small></div><div><b>${c.stats.avaliacao}</b><small>avaliação</small></div></div>
+  <div class="chef-head"><div class="avatar">${c.initial}</div><div><p class="chef-name">${c.name}</p><div class="verified">Curadoria aprovada · ${c.city}</div></div></div>
+  <div class="stat-row"><div><b>${catalog.length}</b><small>receitas</small></div><div><b>${c.stats.alunos}</b><small>alunos</small></div><div><b>${c.stats.avaliacao}</b><small>avaliação</small></div></div>
   <p class="bio">${c.bio}</p>
-  <button class="follow-btn" onclick="subscribeChef('${id}')">${subscribedChefs.has(id) ? 'Você é assinante' : 'Assinar catálogo, R$ 29/mês'}</button>
+  ${subscribedChefs.has(id)
+    ? '<button class="follow-btn" disabled>Catálogo liberado</button>'
+    : `<button class="follow-btn" onclick="subscribeChef('${id}')">Assinar catálogo · ${brl(API.ASSINATURA)} · simulação</button>`}
   <h2 style="font-family:'Fraunces',serif;font-size:19px;font-weight:500;margin:0 0 16px">Catálogo</h2>
   <div class="card-grid" style="margin-bottom:70px">${catalog.map(cardHtml).join('')}</div>
   </div>`;
@@ -843,6 +849,7 @@ function renderLoginGate(what){
     <h1 class="auth-title">Entre para continuar</h1>
     <p class="auth-sub">Você precisa estar logado para acessar ${what}.</p>
     <button class="auth-submit" onclick="goToTab('login')">Ir para o login</button>
+    ${API.isDemo() ? '' : '<p class="auth-switch"><a class="link-inline" href="?demo=1#login">Abrir ambiente de demonstração</a></p>'}
   </div></div>`;
 }
 
@@ -893,7 +900,7 @@ function renderRegisterCriador(){
     <div class="field"><label>Raio de entrega para kits (km)</label><input id="regCRadius" type="number" placeholder="5"></div>
     <div class="field"><label>Diploma (Chef) ou CNPJ/Alvará (Restaurante)</label>
       <div class="file-drop" id="fileDrop" onclick="document.getElementById('regCDoc').click()">clique para anexar o comprovante (PDF/imagem)</div>
-      <input type="file" id="regCDoc" style="display:none" onchange="markDocAttached()">
+      <input type="file" id="regCDoc" accept="application/pdf,image/*" style="display:none" onchange="markDocAttached()">
     </div>
     <div class="checkbox-row"><input type="checkbox" id="regCSanit"><label for="regCSanit">Declaro ciência e aceito o Termo de Conformidade Sanitária para manipulação e transporte de ingredientes frescos.</label></div>
     <div id="regCError"></div>

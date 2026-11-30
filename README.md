@@ -20,7 +20,9 @@ A interface pode rodar como site estático na Vercel, com Supabase Auth e Postgr
 - **Criador.** Solicitação de cadastro, painel de aprovação, edição de receitas e rascunhos, preço de kit, pedidos e respostas.
 - **Administrador.** Curadoria de criadores, consulta à base de usuários e transações de demonstração.
 
-O cartão fictício com final `0000` simula recusa. O PIX simulado aprova no próprio ambiente. O cupom `GASTRO10` aplica 10%. O preço registrado é calculado pela camada de dados. A distância por CEP é aproximada.
+No pagamento de demonstração, o Pix é aprovado imediatamente e o cartão oferece cenários de aprovação e recusa. O cupom `GASTRO10` aplica 10%. O preço registrado é calculado pela camada de dados. A distância por CEP é aproximada.
+
+[Experimente o restaurante e as compras de demonstração](docs/sprint-3/JORNADA-DEMONSTRACAO.md).
 
 ## Código e dados
 

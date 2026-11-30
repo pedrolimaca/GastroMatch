@@ -15,4 +15,5 @@
 | Limitações e evolução | [Registro](LIMITACOES.md) |
 | Apresentação da Mostra | [Slides editáveis](GastroMatch-Mostra.pptx) e [roteiro](ROTEIRO-MOSTRA.md) |
 | Videoaulas e homologação | [Publicar vídeo](VIDEOAULAS.md) e [homologação](HOMOLOGACAO.md) |
+| Jornada de restaurante e comprador | [Guia e cardápio de teste](JORNADA-DEMONSTRACAO.md) |
 | Participação individual | [Evidências disponíveis e ficha de confirmação](PARTICIPACAO.md) |
