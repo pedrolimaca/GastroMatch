@@ -61,8 +61,9 @@
       if(b.termo !== true) fail(422, 'É obrigatório aceitar as normas da Vigilância Sanitária para prosseguir.');
       if(!['entrega', 'retirada'].includes(b.entrega)) fail(422, 'Escolha entrega ou retirada.');
       if(b.entrega === 'entrega'){
-        const distance = distanceKm(String(b.cep || ''), chefId);
-        if(distance === null) fail(422, 'Informe um CEP válido.');
+        if(!/^\d{5}-?\d{3}$/.test(String(b.cep || ''))) fail(422, 'Informe um CEP válido.');
+        const distance = distanceKm(b.origin, chefId);
+        if(distance === null) fail(422, 'Não foi possível validar o endereço. Escolha retirada ou verifique o CEP.');
         if(distance > creator.raio) fail(422, 'Endereço fora do raio de entrega. Escolha retirar no estabelecimento.');
       }
     }

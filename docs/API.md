@@ -57,7 +57,7 @@ Categorias aceitas: `alta`, `massas`, `carnes`, `brasileiras`, `vegetarianas`, `
 | `cardScenario` | Para cartão de demonstração, escolha `approved` ou `refused` |
 | `card` | Campo legado para clientes de teste que usam 13 a 19 dígitos fictícios. Final `0000` simula recusa. |
 | `cupom` | `GASTRO10` (10%) ou `CHEF20` (20%) |
-| Só para kit | `termo` (obrigatório), `entrega` (`entrega` ou `retirada`), `cep` (exigido para entrega), `slot` (janela) |
+| Só para kit | `termo` (obrigatório), `entrega` (`entrega` ou `retirada`), `cep` e `origin` como par numérico [latitude, longitude] (exigidos para entrega), `slot` (janela) |
 
 O total é apurado pela API a partir do catálogo e do cupom. O preço e o título enviados por clientes antigos são ignorados. Pagamentos são simulados.
 

@@ -71,7 +71,7 @@ async function login(page, email, pass){
       await chef.getByRole('button',{name:'Nova receita'}).click();
       for(const [field,value] of Object.entries({
         nrTitle:recipe.name,nrDesc:recipe.desc,nrTempo:String(recipe.minutes),nrPreco:String(recipe.price),
-        nrIng:recipe.ingredientes,nrPassos:recipe.instrucoes,nrVideo:recipe.video
+        nrIng:recipe.ingredientes,nrPassos:recipe.instrucoes,nrVideo:recipe.video || ''
       })) await chef.locator('#'+field).fill(value);
       await chef.locator('#nrCategoria').selectOption(recipe.categoria);
       await chef.locator('#nrRestricao').selectOption(recipe.restricao);
@@ -80,9 +80,11 @@ async function login(page, email, pass){
         await chef.locator('#nrKitPortions').fill(recipe.kitPortions);
         await chef.locator('#nrKitGuide').fill(recipe.kitGuide);
       }
-      await chef.getByRole('button',{name:'Testar videoaula'}).click();
-      const videoId = new URL(recipe.video).searchParams.get('v');
-      assert.equal(await chef.locator('#nrVideoPreview iframe').getAttribute('src'),'https://www.youtube-nocookie.com/embed/'+videoId);
+      if(recipe.video){
+        await chef.getByRole('button',{name:'Testar videoaula'}).click();
+        const videoId = new URL(recipe.video).searchParams.get('v');
+        assert.equal(await chef.locator('#nrVideoPreview iframe').getAttribute('src'),'https://www.youtube-nocookie.com/embed/'+videoId);
+      }
       await chef.getByRole('button',{name:'Publicar',exact:true}).press('Enter');
       const recipeRow = chef.locator('#dash-root tr').filter({hasText:recipe.name});
       const formError = chef.locator('#nrError .field-error');
@@ -131,7 +133,7 @@ async function login(page, email, pass){
     await payment.getByRole('button',{name:'Simular pagamento',exact:true}).click();
     await buyer.locator('.unlocked-recipe-body').waitFor();
     await buyer.getByRole('button',{name:'Vídeo',exact:true}).click();
-    assert.equal(await buyer.locator('[data-p="video"] iframe').getAttribute('src'),'https://www.youtube-nocookie.com/embed/P43TRvriTOo');
+    assert.equal(await buyer.locator('[data-p="video"] iframe').getAttribute('src'),'https://www.youtube-nocookie.com/embed/BB0UKa1sTEc');
     console.log('PASS  Visitante se cadastra, volta à receita, simula cartão recusado e libera aula por Pix de R$ 22,41 com GASTRO10.');
 
     await open(buyer,'recipe/'+ids[1]);
@@ -149,7 +151,7 @@ async function login(page, email, pass){
     await payment.getByRole('button',{name:'Simular pagamento',exact:true}).click();
     await buyer.waitForURL('**/#community');
     await open(buyer,'profile');
-    await buyer.getByText(/Aproveitamento: Separe as folhas/).waitFor();
+    await buyer.getByText(/Aproveitamento: Separe o fubá/).waitFor();
     await save(buyer,'05-historico-comprador.png');
     await open(chef,'dashboard');
     await chef.locator('#dash-root').getByText('Pedidos de kit',{exact:true}).click();
@@ -164,12 +166,53 @@ async function login(page, email, pass){
     const demo = await newPage();
     const calls = [];
     demo.on('request',req => {if(/\/rest\/v1|\/auth\/v1|\/api\//.test(req.url())) calls.push(req.url());});
-    await open(demo,'chef/cozinha-da-vila',true);
+    await open(demo,'chef/'+Demo.restaurant.chefId,true);
     for(const recipe of Demo.recipes) await demo.getByText(recipe.name,{exact:true}).first().waitFor();
+    assert.ok(await demo.locator('.cover .photo-img').evaluate(el => getComputedStyle(el).backgroundImage.includes('quintal-do-vale.webp')));
     assert.equal(await demo.evaluate(()=>API.mode()),'local');
     assert.deepEqual(calls,[]);
     await save(demo,'06-cardapio-demo.png');
     console.log('PASS  Cardápio de demonstração já vem pronto e não envia dados ao Supabase ou ao SQLite.');
+    const location = demo.context();
+    await location.grantPermissions(['geolocation']);
+    await location.setGeolocation({latitude:-23.02639,longitude:-45.55528,accuracy:20});
+    await demo.route('https://brasilapi.com.br/api/cep/v2/12020050', route => route.fulfill({json:{
+      street:'Rua Duque de Caxias',city:'Taubaté',state:'SP',
+      location:{coordinates:{latitude:'-23.02639',longitude:'-45.55528'}}
+    }}));
+    await demo.route('https://photon.komoot.io/structured?*', route => {
+      const number = new URL(route.request().url()).searchParams.get('housenumber');
+      return route.fulfill({json:{features:number === '30' ? [{
+        properties:{street:'Rua Duque de Caxias',city:'Taubaté',housenumber:'30',postcode:'12020-050'},
+        geometry:{coordinates:[-45.55511,-23.02672]}
+      }] : []}});
+    });
+    await open(demo,'nearby',true);
+    const nearby = demo.locator('#nearby');
+    await nearby.getByText('Quintal do Vale',{exact:true}).waitFor();
+    assert.equal(await nearby.locator('.near-meta').count(),0);
+    await nearby.locator('#nearCep').fill('12020-050');
+    await nearby.locator('#nearNumber').fill('30');
+    await nearby.getByRole('button',{name:'Buscar endereço'}).click();
+    await nearby.getByText(/Rua Duque de Caxias, 30, Taubaté/).waitFor();
+    await nearby.getByText('2,3 km',{exact:true}).waitFor();
+    await nearby.locator('#nearNumber').fill('999');
+    await nearby.getByRole('button',{name:'Buscar endereço'}).click();
+    await nearby.getByText(/O número não foi localizado/).waitFor();
+    assert.equal(await nearby.locator('.near-meta').count(),0);
+    await nearby.locator('#nearNumber').fill('');
+    await nearby.getByRole('button',{name:'Buscar endereço'}).click();
+    await nearby.getByText(/ponto de referência do CEP/).waitFor();
+    await save(demo,'07-distancia-taubate.png');
+    await nearby.getByRole('button',{name:'Usar minha localização'}).click();
+    await nearby.getByText(/sua localização do aparelho/).waitFor();
+    const sample = await demo.evaluate(() => {
+      const origin = [-23.02639,-45.55528];
+      return { nearby:GEO.distanceKm(origin,'quintal-do-vale'), otherCity:GEO.distanceKm(origin,'torino') };
+    });
+    assert.ok(sample.nearby > 2 && sample.nearby < 3);
+    assert.ok(sample.otherCity > 480);
+    console.log('PASS  Taubaté: sem origem não há distância. Número encontrado, CEP, GPS e número inválido tratados. Joinville fica a mais de 480 km.');
     assert.deepEqual(errors,[]);
   }finally{ await browser.close(); }
 })().catch(e=>{ console.error(e); process.exitCode=1; });

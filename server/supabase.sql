@@ -318,44 +318,36 @@ begin
   return u;
 end $$;
 
--- geolocalização (mesma regra de js/geo.js): CEP -> coordenadas -> distância em km
+-- Distância em linha reta a partir da origem consultada no aplicativo.
+drop function if exists public.gm_distance_km(text, text);
 create or replace function public.gm_coords(p_chef text) returns float8[]
-language plpgsql immutable as $$
-declare
-  known jsonb := '{"torino":[-26.3044,-48.8456],"renato":[-26.2890,-48.8290],"siam":[-26.3260,-48.8570],"bosque":[-26.2780,-48.8700],"lume":[-26.3150,-48.8380],"recanto":[-26.3400,-48.8100],"bufalo":[-26.2950,-48.8820],"verde":[-26.3330,-48.8650]}'::jsonb;
-  h int := 0;
-  i int;
-begin
-  if (known -> p_chef) is not null then
-    return array[(known -> p_chef ->> 0)::float8, (known -> p_chef ->> 1)::float8];
-  end if;
-  for i in 1 .. char_length(p_chef) loop
-    h := (h * 31 + ascii(substr(p_chef, i, 1))) % 9973;
-  end loop;
-  return array[
-    -26.3044 + ((h % 100)::float8 / 100 - 0.5) * 0.08,
-    -48.8456 + (((h / 100) % 100)::float8 / 100 - 0.5) * 0.08];
-end $$;
+language sql immutable as $$
+  select case p_chef
+    when 'torino' then array[-26.3044,-48.8456]::float8[]
+    when 'renato' then array[-26.2890,-48.8290]::float8[]
+    when 'siam' then array[-26.3260,-48.8570]::float8[]
+    when 'bosque' then array[-26.2780,-48.8700]::float8[]
+    when 'lume' then array[-26.3150,-48.8380]::float8[]
+    when 'recanto' then array[-26.3400,-48.8100]::float8[]
+    when 'bufalo' then array[-26.2950,-48.8820]::float8[]
+    when 'verde' then array[-26.3330,-48.8650]::float8[]
+  end
+$$;
 
-create or replace function public.gm_distance_km(p_cep text, p_chef text) returns numeric
+create or replace function public.gm_distance_km(p_origin jsonb, p_chef text) returns numeric
 language plpgsql immutable as $$
 declare
-  n text := regexp_replace(coalesce(p_cep, ''), '\D', '', 'g');
   a float8[];
-  b float8[];
-  dla float8; dlo float8; h float8;
+  b float8[] := public.gm_coords(p_chef);
+  h float8;
 begin
-  if char_length(n) <> 8 then
-    return null;
-  end if;
-  a := array[
-    -26.3044 + ((substr(n, 1, 4)::int % 1000)::float8 / 1000 - 0.5) * 0.10,
-    -48.8456 + ((substr(n, 5, 4)::int % 1000)::float8 / 1000 - 0.5) * 0.10];
-  b := public.gm_coords(p_chef);
-  dla := radians(b[1] - a[1]);
-  dlo := radians(b[2] - a[2]);
-  h := power(sin(dla / 2), 2) + cos(radians(a[1])) * cos(radians(b[1])) * power(sin(dlo / 2), 2);
-  return round((2 * 6371 * asin(sqrt(h)))::numeric, 1);
+  if b is null or jsonb_typeof(p_origin) is distinct from 'array' then return null; end if;
+  if jsonb_array_length(p_origin) <> 2 or jsonb_typeof(p_origin->0) <> 'number' or jsonb_typeof(p_origin->1) <> 'number' then return null; end if;
+  if abs((p_origin->>0)::numeric) > 90 or abs((p_origin->>1)::numeric) > 180 then return null; end if;
+  a := array[(p_origin->>0)::float8, (p_origin->>1)::float8];
+  h := power(sin(radians(b[1] - a[1]) / 2), 2) +
+    cos(radians(a[1])) * cos(radians(b[1])) * power(sin(radians(b[2] - a[2]) / 2), 2);
+  return (2 * 6371 * asin(sqrt(least(1, h))))::numeric;
 end $$;
 
 create or replace function public.gm_recipe_validate(p_data jsonb) returns void
@@ -498,6 +490,7 @@ end $$;
 create or replace function public.gm_recipes() returns jsonb
 language sql security definer set search_path = public as $$
   select jsonb_build_object(
+    'deliveryCoordinates', true,
     'recipes', coalesce((select jsonb_agg((public.gm_recipe_json(r.id) - 'video') || jsonb_build_object('hasVideo', r.link_videoaula <> '') order by r.id)
                          from public.receita r join public.criador_conteudo c on c.id = r.id_criador
                          where r.status = 'PUBLICADA' and c.status_validacao = 'APROVADO'), '[]'::jsonb),
@@ -674,9 +667,12 @@ begin
       perform public.gm_fail(422, 'Escolha entrega ou retirada.');
     end if;
     if p_data->>'entrega' = 'entrega' then
-      v_dist := public.gm_distance_km(coalesce(p_data->>'cep', ''), v_chef);
-      if v_dist is null then
+      if coalesce(p_data->>'cep', '') !~ '^[0-9]{5}-?[0-9]{3}$' then
         perform public.gm_fail(422, 'Informe um CEP válido.');
+      end if;
+      v_dist := public.gm_distance_km(p_data->'origin', v_chef);
+      if v_dist is null then
+        perform public.gm_fail(422, 'Não foi possível validar o endereço. Escolha retirada ou verifique o CEP.');
       end if;
       if v_dist > v_raio then
         perform public.gm_fail(422, 'Endereço fora do raio de entrega. Escolha retirar no estabelecimento.');

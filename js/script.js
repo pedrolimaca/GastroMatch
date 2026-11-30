@@ -20,35 +20,35 @@ const IMG = {
 };
 
 const chefs = {
-  torino: { name:'Osteria Torino', person:'Chef Marina Kohl', initial:'M', city:'Joinville, SC', distance:'2,3 km', radius:'5 km',
+  torino: { name:'Osteria Torino', person:'Chef Marina Kohl', initial:'M', city:'Joinville, SC', radius:'5 km',
     stats:{receitas:32, alunos:1240, avaliacao:4.9},
     bio:'Cozinha italiana contemporânea no centro de Joinville. A chef Marina Kohl compartilha técnicas de massas e risotos direto do salão do restaurante.',
     cover: IMG.kitchen },
-  renato: { name:'Chef Renato Aveiro', person:'Chef Renato Aveiro', initial:'R', city:'Joinville, SC', distance:'4,1 km', radius:'8 km',
+  renato: { name:'Chef Renato Aveiro', person:'Chef Renato Aveiro', initial:'R', city:'Joinville, SC', radius:'8 km',
     stats:{receitas:14, alunos:530, avaliacao:4.9},
     bio:'Ex-sous chef de restaurante estrelado, hoje ensina cortes nobres e cocção lenta direto da própria cozinha.',
     cover: IMG.cordeiro },
-  siam: { name:'Casa Siam', person:'Chef Anong Suwan', initial:'A', city:'Joinville, SC', distance:'3,0 km', radius:'6 km',
+  siam: { name:'Casa Siam', person:'Chef Anong Suwan', initial:'A', city:'Joinville, SC', radius:'6 km',
     stats:{receitas:21, alunos:860, avaliacao:4.7},
     bio:'Referência em comida tailandesa na região, com pastas de curry preparadas artesanalmente todos os dias.',
     cover: IMG.curry },
-  bosque: { name:'Padaria do Bosque', person:'Panificação artesanal', initial:'P', city:'Joinville, SC', distance:'1,4 km', radius:'4 km',
+  bosque: { name:'Padaria do Bosque', person:'Panificação artesanal', initial:'P', city:'Joinville, SC', radius:'4 km',
     stats:{receitas:18, alunos:2100, avaliacao:4.9},
     bio:'Fermentação natural, sem pressa. A padaria ensina o processo completo do levain ao forno de pedra.',
     cover: IMG.pao },
-  lume: { name:'Confeitaria Lume', person:'Chef Bia Lume', initial:'B', city:'Joinville, SC', distance:'2,8 km', radius:'5 km',
+  lume: { name:'Confeitaria Lume', person:'Chef Bia Lume', initial:'B', city:'Joinville, SC', radius:'5 km',
     stats:{receitas:26, alunos:980, avaliacao:4.8},
     bio:'Confeitaria autoral especializada em tortas e sobremesas com toque cítrico e sazonal.',
     cover: IMG.torta },
-  recanto: { name:'Recanto Mineiro', person:'Chef Joana Ribeiro', initial:'J', city:'Joinville, SC', distance:'3,6 km', radius:'6 km',
+  recanto: { name:'Recanto Mineiro', person:'Chef Joana Ribeiro', initial:'J', city:'Joinville, SC', radius:'6 km',
     stats:{receitas:19, alunos:740, avaliacao:4.8},
     bio:'Comida mineira de raiz, feita no fogão a lenha do jeito que a vó fazia - agora ensinada em vídeoaula.',
     cover: IMG.feijoada },
-  bufalo: { name:'Búfalo Burgers', person:'Chef Théo Duarte', initial:'T', city:'Joinville, SC', distance:'2,0 km', radius:'5 km',
+  bufalo: { name:'Búfalo Burgers', person:'Chef Théo Duarte', initial:'T', city:'Joinville, SC', radius:'5 km',
     stats:{receitas:11, alunos:1580, avaliacao:4.7},
     bio:'Hambúrgueres autorais com blend próprio e pão de brioche feito na casa, direto da hamburgueria mais pedida da cidade.',
     cover: IMG.burger },
-  verde: { name:'Verde Vivo', person:'Chef Sofia Martins', initial:'S', city:'Joinville, SC', distance:'1,9 km', radius:'4 km',
+  verde: { name:'Verde Vivo', person:'Chef Sofia Martins', initial:'S', city:'Joinville, SC', radius:'4 km',
     stats:{receitas:16, alunos:690, avaliacao:4.9},
     bio:'Cozinha vegetariana contemporânea, com bowls e pratos coloridos feitos com produtores locais.',
     cover: IMG.bowl },
@@ -168,7 +168,7 @@ function goBack(){
 function readLocation(){
   const [page, id = null, ...extra] = location.hash.slice(1).split('/');
   currentPage = !extra.length && Object.hasOwn(pageRenderers, page) ? page : 'home';
-  currentId = id;
+  currentId = page === 'chef' && API.isDemo() && id === 'cozinha-da-vila' ? Demo.restaurant.chefId : id;
 }
 
 function navScroll(anchorId){
@@ -645,6 +645,7 @@ function renderChef(id){
   <div class="chef-head"><div class="avatar">${c.initial}</div><div><p class="chef-name">${c.name}</p><div class="verified">Curadoria aprovada · ${c.city}</div></div></div>
   <div class="stat-row"><div><b>${catalog.length}</b><small>receitas</small></div><div><b>${c.stats.alunos}</b><small>alunos</small></div><div><b>${c.stats.avaliacao}</b><small>avaliação</small></div></div>
   <p class="bio">${c.bio}</p>
+  <p><a href="#nearby" class="link-inline">Calcular distância do meu endereço</a></p>
   ${subscribedChefs.has(id)
     ? '<button class="follow-btn" disabled>Catálogo liberado</button>'
     : `<button class="follow-btn" onclick="subscribeChef('${id}')">Assinar catálogo · ${brl(API.ASSINATURA)} · simulação</button>`}
@@ -654,42 +655,52 @@ function renderChef(id){
 }
 
 /* -------- RF04: checkout com validação de raio por geolocalização -------- */
-function pseudoDistanceKm(cep, chefId){ return GEO.distanceKm(cep, chefId); }
-function checkCep(recipeId){
-  const r = recipeById(recipeId);
-  const c = chefs[r.chef];
-  const cepInput = document.getElementById('cepInput');
-  const cep = (cepInput.value||'').replace(/\D/g,'').slice(0,8);
-  const resultBox = document.getElementById('geoResult');
-  const radiusKm = parseFloat(c.radius) || 5;
-  const dist = pseudoDistanceKm(cep, r.chef);
-  if(dist === null){
-    resultBox.innerHTML = '<div class="field-error">Digite um CEP válido (8 dígitos).</div>';
-    document.getElementById('kitBuyBtn').style.display='none';
-    document.getElementById('outOfRangeBox').style.display='none';
+let kitLocation = null, kitLookup = 0;
+function refreshKitDelivery(){
+  kitLookup++;
+  kitLocation = null;
+  if(document.querySelector('#kitSlots [data-pickup].on')) return;
+  document.getElementById('kitBuyBtn').style.display = 'none';
+  document.getElementById('outOfRangeBox').style.display = 'none';
+  document.getElementById('geoResult').textContent = 'Verifique o endereço para consultar o raio de entrega.';
+}
+async function checkCep(id){
+  refreshKitDelivery();
+  const attempt = kitLookup;
+  if(document.querySelector('#kitSlots [data-pickup].on')) return;
+  const r = recipes.find(recipe => recipe.id === id);
+  const result = document.getElementById('geoResult');
+  if(!r || !deliveryCoordinatesAvailable || !GEO.coordsOf(r.chef)){
+    result.textContent = 'Entrega por endereço indisponível. Escolha retirar no local.';
     return;
   }
-  const ok = dist <= radiusKm;
-  if(ok){
-    resultBox.innerHTML = `<div class="geo-ok"><span class="geo-dot"></span> dentro do raio de ${c.radius} de ${c.name} (~${dist} km)</div>`;
-    document.getElementById('kitBuyBtn').style.display='';
-    document.getElementById('outOfRangeBox').style.display='none';
-  } else {
-    resultBox.innerHTML = `<div class="field-error">Endereço a ~${dist} km - fora do raio de ${c.radius} de ${c.name}.</div>`;
-    document.getElementById('kitBuyBtn').style.display='none';
-    document.getElementById('outOfRangeBox').style.display='';
+  const cep = GEO.cleanCep(document.getElementById('cepInput').value);
+  const number = document.getElementById('deliveryNumber').value.trim();
+  result.textContent = 'Buscando o endereço…';
+  try{
+    const origin = N.origin?.cep === cep && N.origin.number === number ? N.origin : await GEO.lookup(cep, number);
+    if(attempt !== kitLookup || !result.isConnected) return;
+    const distance = GEO.distanceKm(origin.coords, r.chef);
+    const radius = parseFloat(chefs[r.chef].radius);
+    const within = distance !== null && distance <= radius;
+    result.textContent = origin.label + ' · ' + GEO.kmLabel(distance) + ' em linha reta · ' +
+      (within ? 'dentro do raio de entrega.' : 'fora do raio de entrega.');
+    document.getElementById('kitBuyBtn').style.display = within ? '' : 'none';
+    document.getElementById('outOfRangeBox').style.display = within ? 'none' : '';
+    if(within) kitLocation = { id, cep, coords:origin.coords };
+  }catch(e){
+    if(attempt === kitLookup && result.isConnected) result.textContent = e.message;
   }
 }
-function refreshKitDelivery(recipeId){
-  if(!document.querySelector('#kitSlots [data-pickup].on')) checkCep(recipeId);
-}
 function allowPickup(){
-  const resultBox = document.getElementById('geoResult');
-  resultBox.innerHTML = '<div class="geo-ok"><span class="geo-dot"></span> retirada no estabelecimento - sem validação de raio necessária</div>';
-  document.getElementById('kitBuyBtn').style.display='';
-  document.getElementById('outOfRangeBox').style.display='none';
+  kitLookup++;
+  kitLocation = null;
+  document.getElementById('geoResult').textContent = 'Retirada no estabelecimento.';
+  document.getElementById('kitBuyBtn').style.display = '';
+  document.getElementById('outOfRangeBox').style.display = 'none';
 }
 function renderCheckout(id){
+  kitLookup++; kitLocation = null;
   const r = recipes.find(recipe => recipe.id === id);
   if(!r || r.kitPrice <= 0) return unavailableRecipe('Kit indisponível para esta receita');
   const c = chefs[r.chef];
@@ -703,15 +714,19 @@ function renderCheckout(id){
     <div class="checkout-main">
       <div class="addr-box">
         <div class="addr-top"><span>Endereço de entrega</span></div>
-        <div class="field" style="margin:10px 0 4px"><label>CEP</label><div style="display:flex;gap:8px"><input id="cepInput" inputmode="numeric" maxlength="9" placeholder="89200-000" oninput="refreshKitDelivery('${r.id}')" style="padding:11px 13px;border:1px solid var(--line);background:var(--paper);color:var(--ink);border-radius:2px;flex:1"><button class="tiny-btn" onclick="refreshKitDelivery('${r.id}')">verificar raio</button></div></div>
-        <div id="geoResult"><div class="geo-ok"><span class="geo-dot"></span> informe o CEP para validar o raio de entrega de ${c.name} (${c.radius})</div></div>
+        <div class="near-form">
+          <input id="cepInput" inputmode="numeric" maxlength="9" placeholder="CEP" aria-label="CEP de entrega" value="${esc(N.cep)}" oninput="refreshKitDelivery()">
+          <input id="deliveryNumber" inputmode="numeric" maxlength="9" placeholder="Número (opcional)" aria-label="Número de entrega" value="${esc(N.number)}" oninput="refreshKitDelivery()">
+          <button class="tiny-btn" onclick="checkCep('${r.id}')">Verificar raio</button>
+        </div>
+        <div id="geoResult" role="status">${deliveryCoordinatesAvailable && GEO.coordsOf(r.chef) ? 'Verifique o endereço para consultar o raio de entrega.' : 'Entrega por endereço indisponível. Escolha retirar no local.'}</div>
         <div id="outOfRangeBox" style="display:none; margin-top:10px; font-size:12px; color:var(--ink-soft)">Você ainda pode <span class="link-inline" onclick="goTo('recipe','${r.id}')">comprar apenas a aula em vídeo</span> ou retirar no estabelecimento.</div>
       </div>
       <h3 style="font-family:'Fraunces',serif;font-size:16px;font-weight:500;margin:0 0 14px">Itens do kit</h3>
       ${items.map(i=>'<div class="kit-line"><span>'+i[0]+'</span><span>'+i[1]+'</span></div>').join('')}
       ${guide ? `<p class="note-box"><strong>Aproveitamento do kit</strong><br>${esc(guide)}</p>` : ''}
       <h3 style="font-family:'Fraunces',serif;font-size:16px;font-weight:500;margin:22px 0 14px">Entrega</h3>
-      <div class="chip-row" id="kitSlots"><button class="chip on" type="button" onclick="toggleChip(this); refreshKitDelivery('${r.id}')">Hoje, 18h–20h</button><button class="chip" type="button" onclick="toggleChip(this); refreshKitDelivery('${r.id}')">Amanhã, 12h–14h</button><button class="chip" type="button" data-pickup onclick="toggleChip(this); allowPickup()">Retirar no local</button></div>
+      <div class="chip-row" id="kitSlots"><button class="chip on" type="button" onclick="toggleChip(this); refreshKitDelivery()">Hoje, 18h–20h</button><button class="chip" type="button" onclick="toggleChip(this); refreshKitDelivery()">Amanhã, 12h–14h</button><button class="chip" type="button" data-pickup onclick="toggleChip(this); allowPickup()">Retirar no local</button></div>
       <div class="terms-row"><input type="checkbox" id="terms"><label for="terms">Declaro ciência de que os ingredientes seguem as normas locais de Vigilância Sanitária para manipulação e transporte.</label></div>
     </div>
     <div class="order-summary">
@@ -917,7 +932,7 @@ function markDocAttached(){
 }
 
 const pageRenderers = { home:renderHome, recipe:renderRecipe, chef:renderChef, checkout:renderCheckout, community:renderCommunity, dashboard:renderDashboard,
-  recipes:renderRecipes, profile:renderProfile, help:renderHelp, contact:renderContact, terms:renderTerms, privacy:renderPrivacy,
+  recipes:renderRecipes, nearby:renderNearby, profile:renderProfile, help:renderHelp, contact:renderContact, terms:renderTerms, privacy:renderPrivacy,
   login:renderLogin, 'register-choice':renderRegisterChoice, 'register-amador':renderRegisterAmador, 'register-criador':renderRegisterCriador, 'new-recipe':renderNewRecipe, admin:renderAdmin };
 
 function render(){

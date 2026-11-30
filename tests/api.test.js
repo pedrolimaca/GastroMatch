@@ -94,9 +94,12 @@ const RUN = Date.now(); const em = n => n + RUN + '@x.com';
     assert.strictEqual(r.tx.valor, 29); assert((await API.get('/me')).subs.includes('torino'));
   });
   await t('RF04/RN02 kit fora do raio é bloqueado (422)', async () => {
-    let fora = null; for(let n = 10000000; n < 99999999; n += 7919){ if(API.distanceKm(String(n), CH) > 6){ fora = String(n); break; } }
-    assert(fora, 'CEP fora do raio não encontrado');
-    await err(API.post('/checkout', { type:'kit', refId:rid, recipeName:'Risoto', chefId:CH, amount:40, metodo:'pix', entrega:'entrega', cep:fora, termo:true }), 422, 'fora do raio');
+    const delivery = {type:'kit', refId:'tagliatelle-ragu', metodo:'pix', entrega:'entrega', cep:'12020-050', termo:true};
+    assert.strictEqual(API.distanceKm([-23.02639,-45.55528], CH), null);
+    await err(API.post('/checkout', delivery), 422, 'validar o endereço');
+    await err(API.post('/checkout', { ...delivery, origin:[-23.02639,-45.55528] }), 422, 'fora do raio');
+    const {order} = await API.post('/checkout', { ...delivery, cep:'89201-000', origin:[-26.305,-48.846] });
+    assert.strictEqual(order.entrega,'entrega');
   });
   await t('RN03 kit sem aceite do termo sanitário é bloqueado', async () => { await err(API.post('/checkout', { type:'kit', refId:rid, chefId:CH, amount:40, metodo:'pix', entrega:'retirada', termo:false }), 422, 'Vigilância Sanitária'); });
   await t('RF04 retirada no estabelecimento dispensa raio e gera pedido', async () => {

@@ -3,7 +3,7 @@
 | Limitação observada | Proposta de evolução |
 |---|---|
 | Pagamento usa PIX ou cartão fictício. Assinatura de demonstração não renova nem expira automaticamente. | Integrar gateway, recorrência, idempotência, conciliação e webhooks. |
-| CEP e distância representam uma aproximação determinística. Sem roteamento, cadastro de endereço real ou rastreamento de frota. | Usar provedores de CEP e geocodificação, validar endereços e medir cobertura com amostras reais. |
+| A distância usa endereço localizado ou GPS e é calculada em linha reta. Alguns CEPs ou números ficam sem coordenadas nas bases. | Validar endereço de entrega no servidor e integrar rota viária quando for necessária. |
 | Curadoria recebe nome do comprovante. Não valida sua autenticidade digital. Fotos são armazenadas como texto. | Armazenar comprovantes em bucket privado com auditoria e regras de acesso. Armazenar imagens separadamente. |
 | O cadastro de kit registra porção, unidade e orientação em texto. Kits legados conservam os dados que tinham. O MVP não mede estoque nem aproveitamento real. | Estruturar as unidades para cálculo de estoque e acompanhar o uso das porções. |
 | A API entrega links de aulas publicadas conforme autorização. Ingredientes e instruções ainda integram os dados do catálogo. Links hospedados externamente seguem as regras do provedor e podem ser compartilhados. | Separar metadados públicos do restante do conteúdo. Integrar hospedagem privada de vídeos com links temporários e envio de arquivos pela plataforma. |

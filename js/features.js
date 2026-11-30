@@ -19,9 +19,12 @@ async function loadSession(){
   renderAuthArea();
 }
 function ensureChef(id, name, raio){
-  if(!chefs[id]) chefs[id] = { name:esc(name), person:esc(name), initial:(name || '?').charAt(0).toUpperCase(), city:'Joinville, SC', distance:'-', radius:raio + ' km',
+  if(!chefs[id]) chefs[id] = { name:esc(name), person:esc(name), initial:(name || '?').charAt(0).toUpperCase(), city:'Localização não cadastrada', radius:raio + ' km',
     stats:{ receitas:0, alunos:0, avaliacao:0 }, bio:'Perfil aprovado pela curadoria do GastroMatch.', cover: IMG.kitchen };
   else chefs[id].radius = raio + ' km';
+  if(id === Demo.restaurant.chefId){
+    Object.assign(chefs[id], { city:Demo.restaurant.city, bio:Demo.restaurant.bio, cover:Demo.restaurant.cover });
+  }
 }
 function toFrontRecipe(r, fromCatalog = false){
   const kit = r.ingredientes && r.ingredientes.length ? r.ingredientes.map(i => [esc(i), '']) : [['Ingredientes a definir', '']];
@@ -30,8 +33,10 @@ function toFrontRecipe(r, fromCatalog = false){
     instrucoes: r.instrucoes && r.instrucoes.length ? r.instrucoes.map(esc) : [esc(r.desc) || 'Modo de preparo em edição.'],
     testi:{ quote:'Em breve as primeiras avaliações.', name:'GastroMatch' }, status:r.status };
 }
+let deliveryCoordinatesAvailable = false;
 async function loadCatalog(){
   const d = await API.get('/recipes');
+  deliveryCoordinatesAvailable = API.mode() !== 'supabase' || d.deliveryCoordinates === true;
   for(let i = recipes.length - 1; i >= 0; i--) if(recipes[i].custom) recipes.splice(i, 1);
   d.creators.forEach(c => ensureChef(c.chefId, c.name, c.raio));
   d.recipes.forEach(r => recipes.push(toFrontRecipe(r, true)));
@@ -84,7 +89,7 @@ function renderLogin(){
       <span class="link-inline" onclick="fillLogin('marina@email.com','123456')">Cozinheira</span>,
       <span class="link-inline" onclick="fillLogin('chef@gastromatch.com','chef123')">Chef aprovado</span>,
       <span class="link-inline" onclick="fillLogin('beatriz@email.com','123456')">Chef pendente</span>,
-      ${API.isDemo() ? `<button class="link-inline" type="button" onclick="fillLogin(Demo.restaurant.email,Demo.restaurant.password)">Restaurante Cozinha da Vila</button>,` : ''}
+      ${API.isDemo() ? `<button class="link-inline" type="button" onclick="fillLogin(Demo.restaurant.email,Demo.restaurant.password)">Restaurante Quintal do Vale</button>,` : ''}
       <span class="link-inline" onclick="fillLogin('admin@gastromatch.com','admin123')">Administrador</span></div>` : ''}
   </div></div>`;
 }
@@ -239,9 +244,15 @@ function startKitPayment(recipeId){
   if(!currentUser || currentUser.kind !== 'amador'){ showToast('Entre com uma conta de cozinheiro amador para pedir o kit.'); return; }
   if(!document.getElementById('terms').checked){ showToast('É obrigatório aceitar as normas da Vigilância Sanitária para prosseguir.'); return; }
   const option = document.querySelector('#kitSlots .chip.on');
-  const slot = option.textContent, retirada = option.hasAttribute('data-pickup'), cep = (document.getElementById('cepInput').value || '').replace(/\D/g, '');
+  const slot = option.textContent, retirada = option.hasAttribute('data-pickup');
+  if(!retirada && (!deliveryCoordinatesAvailable || kitLocation?.id !== recipeId)){
+    showToast('Verifique o endereço de entrega antes de continuar.');
+    return;
+  }
+  const cep = retirada ? '' : kitLocation.cep;
+  const origin = retirada ? undefined : kitLocation.coords;
   openPayment({ title:'Kit de ingredientes: ' + r.name, amount:r.kitPrice, okMsg:'Pedido simulado registrado. Consulte o status no seu perfil.', after:() => goToTab('community'),
-    body:{ type:'kit', refId:recipeId, chefId:r.chef, entrega: retirada ? 'retirada' : 'entrega', slot, cep, termo:true } });
+    body:{ type:'kit', refId:recipeId, chefId:r.chef, entrega: retirada ? 'retirada' : 'entrega', slot, cep, origin, termo:true } });
 }
 
 /* ---------- comunidade (RF06) ---------- */
@@ -462,27 +473,90 @@ function reviewsHtml(r){
     + `<div class="testi-card"><span class="stars">${STARS5}</span><p>"${r.testi.quote}"</p><span class="who">${r.testi.name}, fez esta receita</span></div>`;
 }
 
-/* ---------- proximidade: restaurantes perto de você ---------- */
-const N = { origin:null, label:'Joinville, SC (centro)' };
+/* ---------- proximidade: origem escolhida pelo cozinheiro ---------- */
+const N = { origin:null, cep:'', number:'', message:'', request:0 };
 function nearbyList(){
-  const o = N.origin || GEO.BASE;
-  return Object.entries(chefs).map(([id, c]) => ({ id, c, d:GEO.haversine(o, GEO.coordsOf(id)), r:parseFloat(c.radius) || 5, n:recipes.filter(x => x.chef === id).length })).sort((a, b) => a.d - b.d);
+  const demo = Demo.restaurant;
+  const entries = API.isDemo()
+    ? Object.entries(chefs).filter(([id]) => id === demo.chefId)
+    : [[demo.chefId, {...demo, radius:demo.raio + ' km', isShowcase:true}], ...Object.entries(chefs)];
+  return entries.map(([id, c]) => ({
+    id, c, distance:GEO.distanceKm(N.origin?.coords, id), radius:parseFloat(c.radius),
+    count:c.isShowcase ? Demo.recipes.length : recipes.filter(recipe => recipe.chef === id).length
+  })).sort((a, b) => (a.distance ?? Infinity) - (b.distance ?? Infinity));
 }
 function nearbyListHtml(){
-  return `<p class="near-label">Distâncias a partir de: ${esc(N.label)}</p><div class="near-grid">${nearbyList().map(x => `<div class="near-card" onclick="goTo('chef','${x.id}')" role="button" tabindex="0"><div><b>${x.c.name}</b><small>${x.c.city}, ${x.n} receita(s)</small></div><div class="near-meta"><span>${x.d.toFixed(1).replace('.', ',')} km</span><em class="${x.d <= x.r ? 'in' : 'out'}">${x.d <= x.r ? 'entrega o kit' : 'retirada ou só aula'}</em></div></div>`).join('')}</div>`;
+  const label = N.message || (N.origin ? 'Em linha reta a partir de: ' + N.origin.label : 'Informe seu endereço ou use sua localização para medir a distância.');
+  return `<p class="near-label" role="status">${esc(label)}</p><div class="near-grid">${nearbyList().map(item => {
+    const {id, c, distance, radius, count} = item;
+    const href = (c.isShowcase ? '?demo=1' : '') + '#chef/' + id;
+    const result = distance === null
+      ? (N.origin ? '<small>Localização indisponível</small>' : '')
+      : `<span>${GEO.kmLabel(distance)}</span><em class="${distance <= radius ? 'in' : 'out'}">${distance <= radius ? 'dentro do raio' : 'fora do raio'}</em>`;
+    return `<a class="near-card" href="${esc(href)}"><div><b>${c.isShowcase ? esc(c.name) : c.name}</b><small>${esc(c.city)} · ${count} receita(s)${c.isShowcase || id === Demo.restaurant.chefId ? ' · demonstração' : ''}</small></div>
+    ${result ? `<div class="near-meta">${result}</div>` : ''}</a>`;
+  }).join('')}</div>`;
+}
+function renderNearby(){
+  return '<section id="nearby" class="wrap page-top">' + nearbyHtml() + '</section>';
 }
 function nearbyHtml(){
-  return `<div class="sec-head reveal"><h2>Experiências perto de você</h2><p>Informe seu CEP ou use sua localização para ver quem entrega o kit no seu endereço.</p></div>
-    <div class="near-form"><input id="nearCep" inputmode="numeric" maxlength="9" placeholder="CEP, ex: 89200-000" aria-label="CEP" oninput="this.value=this.value.replace(/\\D/g,'').replace(/^(\\d{5})(\\d)/,'$1-$2')" onkeydown="if(event.key==='Enter')nearbyCep()"><button class="tiny-btn" onclick="nearbyCep()">buscar por CEP</button><button class="tiny-btn alt" onclick="nearbyGeo()">usar minha localização</button></div>
+  return `<div class="sec-head reveal"><h2>Restaurantes perto de você</h2><p>Veja a distância em linha reta a partir do seu endereço.</p></div>
+    <form class="near-form" onsubmit="event.preventDefault(); nearbyCep()">
+      <input id="nearCep" inputmode="numeric" maxlength="9" placeholder="CEP, ex. 12020-050" aria-label="CEP do cozinheiro" value="${esc(N.cep)}" oninput="invalidateNearby()">
+      <input id="nearNumber" inputmode="numeric" maxlength="9" placeholder="Número (opcional)" aria-label="Número do endereço" value="${esc(N.number)}" oninput="invalidateNearby()">
+      <button type="submit" class="tiny-btn">Buscar endereço</button>
+      <button type="button" class="tiny-btn alt" onclick="nearbyGeo()">Usar minha localização</button>
+    </form>
     <div id="nearby-list">${nearbyListHtml()}</div>`;
 }
 function paintNearby(){ const el = document.getElementById('nearby-list'); if(el) el.innerHTML = nearbyListHtml(); }
-function nearbyCep(){
-  const v = document.getElementById('nearCep').value, g = GEO.geocodeCep(v);
-  if(!g){ showToast('Digite um CEP válido com 8 números.'); return; }
-  N.origin = g; N.label = 'CEP ' + v; paintNearby();
+function invalidateNearby(){
+  N.request++;
+  N.cep = document.getElementById('nearCep').value;
+  N.number = document.getElementById('nearNumber').value;
+  N.origin = null;
+  N.message = '';
+  paintNearby();
+}
+async function nearbyCep(){
+  invalidateNearby();
+  const request = N.request;
+  N.message = 'Buscando o endereço…';
+  paintNearby();
+  try{
+    const result = await GEO.lookup(N.cep, N.number);
+    if(request !== N.request) return;
+    N.origin = result;
+    N.message = '';
+  }catch(e){
+    if(request !== N.request) return;
+    N.message = e.message;
+  }
+  paintNearby();
 }
 function nearbyGeo(){
-  if(!navigator.geolocation){ showToast('Seu navegador não permite localização. Use o CEP.'); return; }
-  navigator.geolocation.getCurrentPosition(pos => { N.origin = [pos.coords.latitude, pos.coords.longitude]; N.label = 'sua localização'; paintNearby(); }, () => showToast('Não foi possível obter a localização. Use o CEP.'), { timeout:8000 });
+  const request = ++N.request;
+  N.origin = null;
+  N.message = 'Obtendo sua localização…';
+  paintNearby();
+  function complete(origin, message = ''){
+    if(request !== N.request) return;
+    N.origin = origin;
+    N.message = message;
+    paintNearby();
+  }
+  if(!navigator.geolocation){
+    complete(null, 'Seu navegador não oferece geolocalização. Informe o CEP.');
+    return;
+  }
+  navigator.geolocation.getCurrentPosition(position => {
+    const coords = [position.coords.latitude, position.coords.longitude];
+    if(request !== N.request) return;
+    N.cep = ''; N.number = '';
+    const cep = document.getElementById('nearCep'), number = document.getElementById('nearNumber');
+    if(cep) cep.value = '';
+    if(number) number.value = '';
+    complete({ coords, label:'sua localização do aparelho' });
+  }, () => complete(null, 'Não foi possível obter sua localização. Informe o CEP.'), { timeout:8000, enableHighAccuracy:true });
 }
