@@ -9,9 +9,11 @@
    ===================================================================== */
 
 const API = (() => {
-  const KEY = 'gm-db-v1', TOKEN = 'gm-token';
+  const demo = typeof location !== 'undefined' && new URLSearchParams(location.search).get('demo') === '1';
+  const KEY = demo ? 'gm-demo-db-v1' : 'gm-db-v1';
+  const TOKEN = demo ? 'gm-demo-token' : 'gm-token';
   const { CUPONS, ASSINATURA } = Checkout;
-  let db, mem = null, base = (typeof window !== 'undefined' && window.GM_API_BASE) || null, sbMode = false;
+  let db, mem = null, base = (!demo && typeof window !== 'undefined' && window.GM_API_BASE) || null, sbMode = false;
 
   /* ---------- util ---------- */
   const fail = (status, message) => { const e = new Error(message); e.status = status; throw e; };
@@ -26,7 +28,7 @@ const API = (() => {
 
   /* ---------- dados iniciais ---------- */
   async function seed(){
-    return {
+    const data = {
       seq: { user: 0, creator: 0, recipe: 0, tx: 0, order: 0, post: 0 },
       users: [
         { id:1, name:'Administração GastroMatch', email:'admin@gastromatch.com', pass: await hash('admin123'), kind:'admin' },
@@ -42,6 +44,17 @@ const API = (() => {
       recipes: [], access: [], subs: [], tx: [], orders: [],
       posts: [{ id:1, userId:3, name:'Marina Souza', recipeId:'tagliatelle-ragu', chefId:'torino', caption:'Ficou idêntico ao do restaurante. Posso trocar o parmesão por pecorino?', stars:5, img:null, reply:'Pode sim, Marina! Pecorino combina muito bem.', date: today() }]
     };
+    if(demo){
+      const { name, email, password, chefId, raio } = Demo.restaurant;
+      const userId = -1;
+      data.users.push({id:userId, name, email, kind:'criador', pass:await hash(password)});
+      data.creators.push({id:userId, userId, chefId, raio, tipo:'restaurante', doc:'comprovante-demonstracao.pdf', termo:true, status:'APROVADO'});
+      Demo.recipes.forEach(body => {
+        const id = 'r' + ++data.seq.recipe;
+        data.recipes.push({id, chefId, status:'publicada', createdAt:today(), videoCredit:'Panelinha · vídeo de referência', ...recipeBody(body)});
+      });
+    }
+    return data;
   }
   async function detect(){
     if(base || typeof fetch === 'undefined' || typeof location === 'undefined' || !/^https?:/.test(location.protocol)) return;
@@ -49,8 +62,10 @@ const API = (() => {
   }
   async function init(){
     // O servidor configurado ou da própria origem precede o Supabase.
-    await detect(); if(base) return;
-    if(typeof SB !== 'undefined' && SB.enabled()){ sbMode = await SB.init(); if(sbMode) return; }
+    if(!demo){
+      await detect(); if(base) return;
+      if(typeof SB !== 'undefined' && SB.enabled()){ sbMode = await SB.init(); if(sbMode) return; }
+    }
     try{ db = JSON.parse(localStorage.getItem(KEY)); }catch(e){}
     if(!db && mem) db = JSON.parse(mem);
     if(!db || !db.users){ db = await seed(); save(); }
@@ -188,7 +203,11 @@ const API = (() => {
         Checkout.kitDetails({kitPrice:r.kitPrice}, r, fail);
       }
       r.status = b.status;
-    }else Object.assign(r, recipeBody(b, r), b.status ? { status:b.status } : {});
+    }else{
+      const updated = recipeBody(b, r);
+      if(updated.video !== r.video) delete r.videoCredit;
+      Object.assign(r, updated, b.status ? { status:b.status } : {});
+    }
     save(); return { recipe: r };
   });
   route('DELETE', '/recipes/:id', async (b, p) => {
@@ -206,8 +225,7 @@ const API = (() => {
       id => db.creators.find(c => c.chefId === id && c.status === 'APROVADO'),
       fail, distanceKm);
     const metodo = b.metodo === 'pix' ? 'pix' : 'cartao';
-    const card = String(b.card || '').replace(/\s/g, '');
-    const recusado = metodo === 'cartao' && (!/^\d{13,19}$/.test(card) || /0000$/.test(card));
+    const recusado = metodo === 'cartao' && !Checkout.cardApproved(b);
     const tx = { id: nextId('tx'), userId:u.id, type:b.type, refId, chefId, valor, metodo, cupom, status: recusado ? 'RECUSADA' : 'APROVADA', http: recusado ? 402 : 200, date: today() };
     db.tx.push(tx);
     if(recusado){ save(); fail(402, 'Transação não autorizada. Tente outro cartão ou PIX.'); }
@@ -287,6 +305,6 @@ const API = (() => {
     if(!hit) fail(404, 'Rota não encontrada.');
     return hit.fn(body || {}, hit.re.exec(path).slice(1));
   }
-  return { init, distanceKm, mode: () => sbMode ? 'supabase' : base ? 'servidor' : 'local', ASSINATURA, CUPONS,
+  return { init, distanceKm, isDemo: () => demo, mode: () => sbMode ? 'supabase' : base ? 'servidor' : 'local', ASSINATURA, CUPONS,
     get:(p) => request('GET', p), post:(p, b) => request('POST', p, b), patch:(p, b) => request('PATCH', p, b), del:(p) => request('DELETE', p) };
 })();

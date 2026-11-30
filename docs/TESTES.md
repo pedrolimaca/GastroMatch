@@ -11,6 +11,10 @@
 | SQL completo aplicado duas vezes, com catálogo, checkout e exclusão | Cinco grupos de verificações passaram | [Log](sprint-3/evidencias/postgres.txt) |
 | Chromium sobre SQLite | Cinco fluxos de interface passaram, sem erros de execução do JavaScript capturados | [Log](sprint-3/evidencias/chromium.txt) |
 
+## Jornada de restaurante e comprador
+
+O Chromium cadastrou e aprovou um restaurante, publicou três receitas, retomou o checkout após o cadastro de cozinheiro e registrou recusa, Pix com cupom, assinatura e pedido de kit. O teste também verificou que o modo de demonstração não usa a API nem o Supabase. Os endereços do YouTube vêm dos vídeos públicos do canal indicado. A reprodução externa encontrou erro de certificado no navegador de teste. [Guia](sprint-3/JORNADA-DEMONSTRACAO.md) · [Evidências](sprint-3/evidencias/jornada/)
+
 ## Fechamento da ERS 3.0
 
 | Verificação | Resultado | Evidência |

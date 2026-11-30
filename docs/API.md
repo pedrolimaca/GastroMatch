@@ -54,7 +54,8 @@ Categorias aceitas: `alta`, `massas`, `carnes`, `brasileiras`, `vegetarianas`, `
 | `refId` | ID da receita-base ou publicada. Para assinatura, ID do criador |
 | `chefId` | Opcional, conferido com o criador associado ao item |
 | `metodo` | `cartao` ou `pix` |
-| `card` | Número do cartão (13 a 19 dígitos). Final `0000` simula recusa |
+| `cardScenario` | Para cartão de demonstração, escolha `approved` ou `refused` |
+| `card` | Campo legado para clientes de teste que usam 13 a 19 dígitos fictícios. Final `0000` simula recusa. |
 | `cupom` | `GASTRO10` (10%) ou `CHEF20` (20%) |
 | Só para kit | `termo` (obrigatório), `entrega` (`entrega` ou `retirada`), `cep` (exigido para entrega), `slot` (janela) |
 
@@ -66,7 +67,7 @@ Exemplo de recusa:
 
 ```
 curl -X POST http://localhost:3000/api/checkout -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" \
-  -d '{"type":"receita","refId":"risoto-funghi","chefId":"torino","metodo":"cartao","card":"4242424242420000"}'
+  -d '{"type":"receita","refId":"risoto-funghi","chefId":"torino","metodo":"cartao","cardScenario":"refused"}'
 # 402 {"message":"Transação não autorizada. Tente outro cartão ou PIX."}
 ```
 

@@ -5,7 +5,7 @@
 1. Obtenha a branch `sprint-3/fechamento-ers` do [repositório](https://github.com/pedrolimaca/GastroMatch) e instale Node.js 22.5+ (testado com Node 24).
 2. Com o terminal na raiz do repositório, execute `npm start`. O Node inicializa `server/gastromatch.db` com SQLite e serve a aplicação e a API na porta 3000. A aplicação não tem dependências npm em tempo de execução.
 3. Abra <http://localhost:3000/>. `GET /api/health` devolve `{"ok":true,"db":"sqlite"}`. A tela de login local oferece contas de teste de cozinheiro, chef aprovado, chef pendente e administração.
-4. Na plataforma, entre com a cozinheira, abra uma receita e tente o cartão fictício final `0000`. Escolha PIX, aplique `GASTRO10` e pague para liberar o modo cozinha.
+4. Na plataforma, entre com a cozinheira, abra uma receita e selecione **Cartão → Recusar cartão**. Escolha **Pix**, aplique `GASTRO10` e simule o pagamento para liberar o modo cozinha.
 5. Em uma receita com kit, escolha retirada ou teste o raio por CEP, aceite o termo e confirme. Confira o pedido no painel do chef. O painel administrativo permite aprovar criadores pendentes.
 
 A execução Node na mesma origem tem prioridade sobre a configuração da nuvem. Para começar com um banco temporário, no Linux ou macOS use `DB_FILE=/tmp/gastromatch-mostra.sqlite PORT=3000 npm start`. No PowerShell, use `$env:DB_FILE = "$env:TEMP/gastromatch-mostra.sqlite"; $env:PORT = "3000"; npm start`. Para usar dados existentes, faça cópia do banco com o servidor parado ou use uma cópia consistente do SQLite.

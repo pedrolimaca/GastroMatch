@@ -107,8 +107,11 @@ const rej = async (p, status, frag) => { try{ await p; }catch(e){ assert.strictE
     assert.strictEqual(sent.p_data.card_ok, true); assert.ok(!('card' in sent.p_data)); assert.deepStrictEqual(r, { tx: { id: 1 }, order: null });
     await SB.request('POST', '/checkout', { type: 'receita', amount: 10, metodo: 'cartao', card: '4111111111110000' }); assert.strictEqual(sent.p_data.card_ok, false);
     await SB.request('POST', '/checkout', { type: 'receita', amount: 10, metodo: 'cartao', card: '123' }); assert.strictEqual(sent.p_data.card_ok, false);
-    handler = () => ({ status: 200, json: { refused: true, tx: { id: 2 } } });
-    await rej(SB.request('POST', '/checkout', { type: 'receita', amount: 10, metodo: 'cartao', card: '4111111111110000' }), 402, 'não autorizada');
+    await SB.request('POST', '/checkout', { type: 'receita', metodo: 'cartao', cardScenario: 'approved' });
+    assert.strictEqual(sent.p_data.card_ok, true);
+    assert.ok(!('cardScenario' in sent.p_data));
+    handler = (u, b) => { assert.strictEqual(b.p_data.card_ok, false); return { status: 200, json: { refused: true, tx: { id: 2 } } }; };
+    await rej(SB.request('POST', '/checkout', { type: 'receita', metodo: 'cartao', cardScenario: 'refused' }), 402, 'não autorizada');
   });
 
   await t('sessão expirada é renovada com o refresh_token antes da chamada', async () => {

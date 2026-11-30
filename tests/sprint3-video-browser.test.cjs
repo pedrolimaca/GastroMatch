@@ -125,7 +125,7 @@ async function signIn(page, email, password){
     await buyer.reload({waitUntil:'domcontentloaded'});
     await buyer.locator('.detail-title').waitFor();
     await buyer.locator('.purchase-panel').getByRole('button',{name:'R$ 20,00',exact:true}).click();
-    await buyer.locator('#payBox').getByText('PIX',{exact:true}).click();
+    await buyer.locator('#payBox').getByRole('button',{name:'Pix',exact:true}).click();
     await buyer.locator('#payBtn').click();
     await buyer.locator('#payBox').waitFor({state:'detached'});
     await buyer.locator('.unlocked-recipe-body').waitFor();
@@ -154,7 +154,7 @@ async function signIn(page, email, password){
     await buyer.locator('[data-pickup]').click();
     await buyer.locator('#terms').check();
     await buyer.locator('#kitBuyBtn').click();
-    await buyer.locator('#payBox').getByText('PIX',{exact:true}).click();
+    await buyer.locator('#payBox').getByRole('button',{name:'Pix',exact:true}).click();
     await buyer.locator('#payBtn').click();
     await buyer.waitForURL('**/#community');
     await open(buyer,'profile');

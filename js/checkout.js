@@ -36,6 +36,12 @@
     return Math.round(Math.round(price * 100) * (100 - Math.round(discount * 100)) / 100) / 100;
   }
 
+  function cardApproved(body){
+    if(body.cardScenario != null) return body.cardScenario === 'approved';
+    const card = String(body.card || '').replace(/\s/g, '');
+    return /^\d{13,19}$/.test(card) && !/0000$/.test(card);
+  }
+
   function resolve(b, findRecipe, findCreator, fail, distanceKm){
     const { type } = b;
     if(!['receita', 'assinatura', 'kit'].includes(type)) fail(422, 'Tipo de compra inválido.');
@@ -64,7 +70,7 @@
       kitGuide:type === 'kit' ? (demoRecipe(refId) ? demoKitGuide : recipe.kitGuide || '') : '' };
   }
 
-  const checkout = { demoRecipe, resolve, total, kitDetails, demoKitGuide, CUPONS, ASSINATURA };
+  const checkout = { demoRecipe, resolve, total, cardApproved, kitDetails, demoKitGuide, CUPONS, ASSINATURA };
   if(typeof module !== 'undefined') module.exports = checkout;
   else root.Checkout = checkout;
 })(globalThis);

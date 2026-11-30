@@ -7,7 +7,7 @@ const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&':'&amp
 const fmtErr = e => '<div class="field-error">' + esc(e.message || 'Erro inesperado.') + '</div>';
 const EMAIL_RE = /^\S+@\S+\.\S+$/;
 const KIND_LABEL = { amador:'Cozinheiro', criador:'Criador', admin:'Administrador' };
-let D = null, dashTab = 'visao', editingId = null, nrImg = '', adminData = null, adminTab = 'cur', payCtx = null, payMetodo = 'cartao', payCupom = '';
+let D = null, dashTab = 'visao', editingId = null, nrImg = '', adminData = null, adminTab = 'cur', payCtx = null, payMetodo = 'pix', payCupom = '', payCardScenario = 'approved';
 window.draftRecipes = [];
 
 /* ---------- sessão e catálogo ---------- */
@@ -26,7 +26,7 @@ function ensureChef(id, name, raio){
 function toFrontRecipe(r, fromCatalog = false){
   const kit = r.ingredientes && r.ingredientes.length ? r.ingredientes.map(i => [esc(i), '']) : [['Ingredientes a definir', '']];
   return { id:r.id, custom:true, name:esc(r.name), chef:r.chefId, time:esc(r.time), minutes:r.minutes, difficulty:'média', portions:'2 pessoas', price:r.price,
-    cat:r.categoria || 'alta', rating:0, reviews:0, kitPrice:r.kitPrice || 0, kitsLeft:5, img:r.img || IMG.risoto, hasVideo:r.hasVideo ?? !!r.video, legacyVideo:fromCatalog && r.hasVideo === undefined ? r.video : '', restricao:r.restricao, kit, kitPortions:r.kitPortions, kitGuide:r.kitGuide,
+    cat:r.categoria || 'alta', rating:0, reviews:0, kitPrice:r.kitPrice || 0, kitsLeft:5, img:r.img || IMG.risoto, hasVideo:r.hasVideo ?? !!r.video, legacyVideo:fromCatalog && r.hasVideo === undefined ? r.video : '', restricao:r.restricao, kit, kitPortions:r.kitPortions, kitGuide:r.kitGuide, videoCredit:r.videoCredit,
     instrucoes: r.instrucoes && r.instrucoes.length ? r.instrucoes.map(esc) : [esc(r.desc) || 'Modo de preparo em edição.'],
     testi:{ quote:'Em breve as primeiras avaliações.', name:'GastroMatch' }, status:r.status };
 }
@@ -74,6 +74,7 @@ function renderLogin(){
     <h1 class="auth-title">Bem-vindo de volta</h1>
     <p class="auth-sub">Entre com seu e-mail e senha para acessar sua conta GastroMatch.</p>
     ${localModeMessage()}
+    ${API.isDemo() ? '' : '<p class="auth-sub"><a class="link-inline" href="?demo=1#login">Abrir ambiente de demonstração</a></p>'}
     <div class="field"><label for="loginEmail">E-mail</label><input id="loginEmail" type="email" autocomplete="email" placeholder="voce@email.com"></div>
     <div class="field"><label for="loginPass">Senha</label><input id="loginPass" type="password" autocomplete="current-password" placeholder="Sua senha" onkeydown="if(event.key==='Enter')doLogin()"></div>
     <div id="loginError"></div>
@@ -83,6 +84,7 @@ function renderLogin(){
       <span class="link-inline" onclick="fillLogin('marina@email.com','123456')">Cozinheira</span>,
       <span class="link-inline" onclick="fillLogin('chef@gastromatch.com','chef123')">Chef aprovado</span>,
       <span class="link-inline" onclick="fillLogin('beatriz@email.com','123456')">Chef pendente</span>,
+      ${API.isDemo() ? `<button class="link-inline" type="button" onclick="fillLogin(Demo.restaurant.email,Demo.restaurant.password)">Restaurante Cozinha da Vila</button>,` : ''}
       <span class="link-inline" onclick="fillLogin('admin@gastromatch.com','admin123')">Administrador</span></div>` : ''}
   </div></div>`;
 }
@@ -136,7 +138,7 @@ function toggleStep(el){ el.classList.toggle('done'); }
 const money = n => 'R$ ' + Number(n).toFixed(2).replace('.', ',');
 function openPayment(ctx){
   if(payCtx) return;
-  payCtx = ctx; payMetodo = 'cartao'; payCupom = '';
+  payCtx = ctx; payMetodo = 'pix'; payCupom = ''; payCardScenario = 'approved';
   const b = document.createElement('div'); b.className = 'modal-backdrop'; b.id = 'payBackdrop'; b.innerHTML = '<div class="modal-box" id="payBox"></div>';
   b.addEventListener('click', ev => { if(ev.target === b) closePayment(); });
   document.body.appendChild(b); paintPayment();
@@ -145,27 +147,56 @@ function closePayment(){ if(document.getElementById('payBtn')?.disabled) return;
 function payTotal(){ return Checkout.total(payCtx.amount, payCupom); }
 function paintPayment(msg){
   const box = document.getElementById('payBox'); if(!box) return;
-  box.innerHTML = `<h3>Pagamento simulado</h3><p class="auth-sub">${payCtx.title}</p>
-    <div class="chip-row"><div class="chip ${payMetodo === 'cartao' ? 'on' : ''}" onclick="payMetodo='cartao';paintPayment()">Cartão</div><div class="chip ${payMetodo === 'pix' ? 'on' : ''}" onclick="payMetodo='pix';paintPayment()">PIX</div></div>
-    ${payMetodo === 'cartao' ? `<div class="field"><label for="payCard">Número do cartão</label><input id="payCard" inputmode="numeric" maxlength="19" placeholder="4242 4242 4242 4242"><small class="hint">Use apenas números fictícios. Final 0000 simula uma recusa.</small></div>` : '<p class="auth-sub">PIX simulado: a confirmação é imediata ao clicar em pagar.</p>'}
-    <div class="field"><label for="payCupom">Cupom de desconto</label><div style="display:flex;gap:8px"><input id="payCupom" value="${esc(payCupom)}" placeholder="GASTRO10" style="flex:1"><button class="tiny-btn" onclick="applyCupom()">aplicar</button></div></div>
-    <div class="total-row"><span>Total</span><b>${money(payTotal())}</b></div>
-    <div id="payError">${msg || ''}</div>
-    <div class="modal-actions"><button class="cancel" onclick="closePayment()">cancelar</button><button class="submit" id="payBtn" onclick="confirmPayment()">Pagar agora</button></div>`;
+  const discount = payCtx.amount - payTotal();
+  box.innerHTML = `<h3>Pagamento de demonstração</h3><p class="auth-sub">${payCtx.title}</p>
+    <p class="auth-sub">Nenhum valor será cobrado.</p>
+    <div class="chip-row" role="group" aria-label="Forma de pagamento">
+      <button type="button" class="chip ${payMetodo === 'pix' ? 'on' : ''}" aria-pressed="${payMetodo === 'pix'}" onclick="selectPayMethod('pix')">Pix</button>
+      <button type="button" class="chip ${payMetodo === 'cartao' ? 'on' : ''}" aria-pressed="${payMetodo === 'cartao'}" onclick="selectPayMethod('cartao')">Cartão</button>
+    </div>
+    ${payMetodo === 'cartao' ? `<div class="field"><label for="payCardScenario">Resultado do cartão de teste</label>
+      <select id="payCardScenario" onchange="payCardScenario=this.value">
+        <option value="approved" ${payCardScenario === 'approved' ? 'selected' : ''}>Aprovar cartão</option>
+        <option value="refused" ${payCardScenario === 'refused' ? 'selected' : ''}>Recusar cartão</option>
+      </select></div>` : '<p class="auth-sub">Pix de teste. A confirmação é imediata e não gera QR Code.</p>'}
+    <div class="field"><label for="payCupom">Cupom de desconto</label><div style="display:flex;gap:8px">
+      <input id="payCupom" autocomplete="off" value="${esc(payCupom)}" placeholder="GASTRO10" style="flex:1">
+      <button type="button" class="tiny-btn" onclick="applyCupom()">Aplicar</button></div></div>
+    ${discount > 0 ? `<div class="kit-line"><span>Subtotal</span><span>${money(payCtx.amount)}</span></div>
+      <div class="kit-line"><span>Desconto (${esc(payCupom)})</span><span>−${money(discount)}</span></div>` : ''}
+    <div class="total-row"><span>Total simulado</span><b>${money(payTotal())}</b></div>
+    <div id="payError" role="status">${msg || ''}</div>
+    <div class="modal-actions"><button type="button" class="cancel" onclick="closePayment()">Cancelar</button>
+      <button type="button" class="submit" id="payBtn" onclick="confirmPayment()">Simular pagamento</button></div>`;
+}
+function selectPayMethod(method){
+  const coupon = document.getElementById('payCupom').value;
+  payMetodo = method;
+  paintPayment();
+  document.getElementById('payCupom').value = coupon;
+  document.querySelector('#payBox [aria-pressed="true"]').focus();
 }
 function applyCupom(){
-  const v = document.getElementById('payCupom').value.trim().toUpperCase();
-  if(v && !Object.hasOwn(API.CUPONS, v)){ payCupom = ''; paintPayment('<div class="field-error">Cupom inválido.</div>'); return; }
-  payCupom = v; paintPayment(v ? '<div class="geo-ok"><span class="geo-dot"></span> cupom aplicado</div>' : '');
+  const input = document.getElementById('payCupom');
+  const v = input.value.trim().toUpperCase();
+  if(v && !Object.hasOwn(API.CUPONS, v)){
+    document.getElementById('payError').innerHTML = fmtErr({message:'Cupom inválido.'});
+    input.focus();
+    return;
+  }
+  payCupom = v;
+  paintPayment(v ? '<div class="geo-ok"><span class="geo-dot"></span> Cupom aplicado.</div>' : '');
+  document.getElementById('payBtn').focus();
 }
 async function confirmPayment(){
   const c = payCtx;
   const btn = document.getElementById('payBtn');
   if(!c || btn.disabled) return;
-  const card = payMetodo === 'cartao' ? document.getElementById('payCard').value : '';
+  const couponInput = document.getElementById('payCupom');
   const error = document.getElementById('payError');
-  if(payMetodo === 'cartao' && !/^\d{13,19}$/.test(card.replace(/\s/g, ''))){
-    error.innerHTML = '<div class="field-error">Informe o número do cartão (13 a 19 dígitos).</div>';
+  if(couponInput.value.trim().toUpperCase() !== payCupom){
+    error.innerHTML = fmtErr({message:'Clique em Aplicar para atualizar o cupom e conferir o total.'});
+    couponInput.focus();
     return;
   }
   const fieldset = document.getElementById('payBox');
@@ -173,14 +204,14 @@ async function confirmPayment(){
   btn.textContent = 'Processando...';
   fieldset.inert = true;
   try{
-    await API.post('/checkout', { ...c.body, amount:c.amount, metodo:payMetodo, card, cupom:payCupom });
+    await API.post('/checkout', { ...c.body, amount:c.amount, metodo:payMetodo, cardScenario:payMetodo === 'cartao' ? payCardScenario : undefined, cupom:payCupom });
   }catch(e){
     error.innerHTML = fmtErr(e.status === 402 ? { message:'Erro 402: ' + e.message } : e);
     return;
   }finally{
     fieldset.inert = false;
     btn.disabled = false;
-    btn.textContent = 'Pagar agora';
+    btn.textContent = 'Simular pagamento';
   }
 
   closePayment();
@@ -199,7 +230,7 @@ function buyRecipe(id){
 function subscribeChef(chefId){
   requireLogin(() => {
     if(currentUser.kind !== 'amador'){ showToast('Somente contas de cozinheiro amador assinam catálogos.'); return; }
-    openPayment({ title:'Assinatura mensal: ' + chefs[chefId].name, amount:API.ASSINATURA, body:{ type:'assinatura', refId:chefId, chefId }, okMsg:'Assinatura ativada. Todo o catálogo foi liberado.' });
+    openPayment({ title:'Assinatura de demonstração: ' + chefs[chefId].name, amount:API.ASSINATURA, body:{ type:'assinatura', refId:chefId, chefId }, okMsg:'Assinatura ativada. Todo o catálogo foi liberado.' });
   });
 }
 function startKitPayment(recipeId){
@@ -209,7 +240,7 @@ function startKitPayment(recipeId){
   if(!document.getElementById('terms').checked){ showToast('É obrigatório aceitar as normas da Vigilância Sanitária para prosseguir.'); return; }
   const option = document.querySelector('#kitSlots .chip.on');
   const slot = option.textContent, retirada = option.hasAttribute('data-pickup'), cep = (document.getElementById('cepInput').value || '').replace(/\D/g, '');
-  openPayment({ title:'Kit de ingredientes: ' + r.name, amount:r.kitPrice, okMsg:'Pedido confirmado. Que tal compartilhar o resultado na comunidade?', after:() => goToTab('community'),
+  openPayment({ title:'Kit de ingredientes: ' + r.name, amount:r.kitPrice, okMsg:'Pedido simulado registrado. Consulte o status no seu perfil.', after:() => goToTab('community'),
     body:{ type:'kit', refId:recipeId, chefId:r.chef, entrega: retirada ? 'retirada' : 'entrega', slot, cep, termo:true } });
 }
 

@@ -20,7 +20,7 @@ const qaFetch = (input, opts) => {
 };
 
 const source = fs.readFileSync(path.resolve(__dirname, '../js/supabase.js'), 'utf8');
-const makeClient = new Function('window', 'localStorage', 'fetch', source + '\nreturn SB;');
+const makeClient = new Function('window', 'localStorage', 'fetch', 'Checkout', source + '\nreturn SB;');
 function client(){
   const data = new Map();
   const storage = {
@@ -28,7 +28,7 @@ function client(){
     setItem:(k,v) => data.set(k,v),
     removeItem:k => data.delete(k)
   };
-  return makeClient(window, storage, qaFetch);
+  return makeClient(window, storage, qaFetch, require('../js/checkout.js'));
 }
 const password = 'QA-demo-D8ufXp64';
 const updatedPassword = 'QA-demo-8pNmXz21';
@@ -62,7 +62,7 @@ const buyerEmail = 'buyer-gm-'+stamp+'@example.org';
   assert.equal('video' in publicRecipe,false);
   await assert.rejects(sb.request('POST','/posts',{recipeId:recipe.id,caption:'Dúvida antes da compra',stars:0}),{status:403});
   const buy = {type:'receita',refId:recipe.id};
-  await assert.rejects(sb.request('POST','/checkout',{...buy,metodo:'cartao',card:'4242424242420000'}),{status:402});
+  await assert.rejects(sb.request('POST','/checkout',{...buy,metodo:'cartao',cardScenario:'refused'}),{status:402});
   assert.ok(!(await sb.request('GET','/me')).access.includes(recipe.id));
   const {tx} = await sb.request('POST','/checkout',{...buy,metodo:'pix',cupom:'GASTRO10'});
   assert.equal(tx.valor,31.50);

@@ -173,10 +173,9 @@ const SB = (() => {
   route('DELETE', '/recipes/:id', (b, p) => rpc('gm_recipe_delete', { p_id: p[0] }));
 
   route('POST', '/checkout', async b => {
-    /* o número do cartão fica no navegador: o banco recebe só "card_ok" */
-    const card = String(b.card || '').replace(/\s/g, '');
-    const data = { ...b, card_ok: /^\d{13,19}$/.test(card) && !/0000$/.test(card) };
-    delete data.card;
+    const { card, cardScenario, ...body } = b;
+    const checkout = typeof Checkout === 'undefined' ? require('./checkout.js') : Checkout;
+    const data = { ...body, card_ok:checkout.cardApproved({ card, cardScenario }) };
     const r = await rpc('gm_checkout', { p_data: data });
     if(r.refused) fail(402, 'Transação não autorizada. Tente outro cartão ou PIX.');
     return { tx: r.tx, order: r.order };
