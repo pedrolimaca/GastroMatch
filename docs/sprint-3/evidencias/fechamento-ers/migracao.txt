@@ -1,0 +1,2 @@
+PASS  Migração SQLite preserva kit e pedido da versão 58d731b.
+PASS  Migração PostgreSQL preserva kit e pedido da versão 58d731b.

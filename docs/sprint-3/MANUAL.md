@@ -2,7 +2,7 @@
 
 ## Executar para a Mostra ou avaliação
 
-1. Obtenha a branch `sprint-3/videoaulas-homologacao` do [repositório](https://github.com/pedrolimaca/GastroMatch) e instale Node.js 22.5+ (testado com Node 24).
+1. Obtenha a branch `sprint-3/fechamento-ers` do [repositório](https://github.com/pedrolimaca/GastroMatch) e instale Node.js 22.5+ (testado com Node 24).
 2. Com o terminal na raiz do repositório, execute `npm start`. O Node inicializa `server/gastromatch.db` com SQLite e serve a aplicação e a API na porta 3000. A aplicação não tem dependências npm em tempo de execução.
 3. Abra <http://localhost:3000/>. `GET /api/health` devolve `{"ok":true,"db":"sqlite"}`. A tela de login local oferece contas de teste de cozinheiro, chef aprovado, chef pendente e administração.
 4. Na plataforma, entre com a cozinheira, abra uma receita e tente o cartão fictício final `0000`. Escolha PIX, aplique `GASTRO10` e pague para liberar o modo cozinha.

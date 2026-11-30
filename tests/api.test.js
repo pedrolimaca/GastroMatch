@@ -3,7 +3,7 @@ const fs = require('fs'), assert = require('assert');
 const store = {}; const localStorage = { getItem:k => (k in store ? store[k] : null), setItem:(k, v) => { store[k] = String(v); }, removeItem:k => { delete store[k]; } };
 /* Modo local (padrão): node tests/api.test.js | Modo servidor/banco: API_URL=http://localhost:3000/api node tests/api.test.js */
 const GEO = require('../js/geo.js'), URL_API = process.env.API_URL || null;
-const API = new Function('localStorage', 'crypto', 'GEO', 'Checkout', 'LinksVideo', 'window', fs.readFileSync(__dirname + '/../js/api.js', 'utf8') + ';return API;')(localStorage, require('crypto').webcrypto, GEO, require('../js/checkout.js'), require('../js/video.js'), { GM_API_BASE: URL_API });
+const API = new Function('localStorage', 'crypto', 'GEO', 'Checkout', 'LinksVideo', 'Community', 'window', fs.readFileSync(__dirname + '/../js/api.js', 'utf8') + ';return API;')(localStorage, require('crypto').webcrypto, GEO, require('../js/checkout.js'), require('../js/video.js'), require('../js/community.js'), { GM_API_BASE: URL_API });
 console.log('Modo de teste: ' + (URL_API ? 'servidor com banco de dados (' + URL_API + ')' : 'local (localStorage)'));
 let ok = 0, bad = 0, CH = '';
 async function t(nome, fn){ try{ await fn(); ok++; console.log('PASS  ' + nome); }catch(e){ bad++; console.log('FAIL  ' + nome + ' -> ' + e.message); } }
@@ -40,7 +40,9 @@ const RUN = Date.now(); const em = n => n + RUN + '@x.com';
   let rid;
   await t('RF02 criador aprovado salva rascunho e ele NÃO aparece na vitrine pública', async () => {
     await login(em('novo'), '123456');
-    const r = await API.post('/recipes', { name:'Risoto de Abóbora', price:25.9, kitPrice:40, minutes:40, restricao:'vegano', draft:true, ingredientes:'Arroz\nAbóbora', instrucoes:'Refogue\nSirva' }); rid = r.recipe.id;
+    await err(API.post('/recipes', { name:'Kit incompleto', price:20, kitPrice:40, minutes:40 }), 422, 'orientações');
+    await err(API.post('/recipes', { name:'Kit sem quantidade', price:20, kitPrice:40, kitGuide:'Aproveite as sobras.', kitPortions:'Arroz | 0 g', minutes:40 }), 422, 'porções');
+    const r = await API.post('/recipes', { name:'Risoto de Abóbora', price:25.9, kitPrice:40,kitPortions:'Arroz | 200 g',kitGuide:'Use o arroz restante em outra refeição.', minutes:40, restricao:'vegano', draft:true, ingredientes:'Arroz\nAbóbora', instrucoes:'Refogue\nSirva' }); rid = r.recipe.id;
     assert.strictEqual(r.recipe.status, 'rascunho');
     assert(!(await API.get('/recipes')).recipes.some(x => x.id === rid));
   });
@@ -99,7 +101,7 @@ const RUN = Date.now(); const em = n => n + RUN + '@x.com';
   await t('RN03 kit sem aceite do termo sanitário é bloqueado', async () => { await err(API.post('/checkout', { type:'kit', refId:rid, chefId:CH, amount:40, metodo:'pix', entrega:'retirada', termo:false }), 422, 'Vigilância Sanitária'); });
   await t('RF04 retirada no estabelecimento dispensa raio e gera pedido', async () => {
     const r = await API.post('/checkout', { type:'kit', refId:rid, recipeName:'Outro título', chefId:CH, amount:0.01, metodo:'pix', entrega:'retirada', slot:'Retirar no local', termo:true });
-    assert.strictEqual(r.order.status, 'AGUARDANDO'); assert.strictEqual(r.order.valor, 40); assert.strictEqual(r.order.recipeName, 'Risoto de Abóbora');
+    assert.strictEqual(r.order.status, 'AGUARDANDO'); assert.strictEqual(r.order.valor, 40); assert.strictEqual(r.order.recipeName, 'Risoto de Abóbora'); assert.strictEqual(r.order.kitGuide, 'Use o arroz restante em outra refeição.');
   });
   await t('Checkout valida referência, criador, modalidade, disponibilidade e cupom', async () => {
     await err(API.post('/checkout', { type:'receita', refId:'sem-receita', metodo:'pix' }), 404);
@@ -119,7 +121,11 @@ const RUN = Date.now(); const em = n => n + RUN + '@x.com';
   });
   await t('RF06 amador publica post com nota e dúvida; comentário vazio é bloqueado', async () => {
     await err(API.post('/posts', { recipeId:rid, caption:'  ', stars:5 }), 422);
-    await API.post('/posts', { recipeId:rid, chefId:CH, caption:'Posso trocar o arroz?', stars:4 });
+    await err(API.post('/posts', { recipeId:'bowl-vegetariano', caption:'Dúvida', stars:0 }), 403);
+    await err(API.post('/posts', { recipeId:rid, caption:'Dúvida', stars:2.5 }), 422, 'Nota');
+    await err(API.post('/posts', { recipeId:rid, caption:'Dúvida', stars:3, img:'data:text/plain;base64,QQ==' }), 422, 'Formato');
+    const {post} = await API.post('/posts', { recipeId:rid, chefId:'torino', caption:'Posso trocar o arroz?', stars:4 });
+    assert.strictEqual(post.chefId, CH);
   });
   await t('Dashboard do chef mostra receita, pedido e venda reais; chef responde dúvida', async () => {
     await login(em('novo'), '123456'); const d = await API.get('/dashboard');
@@ -145,8 +151,8 @@ const RUN = Date.now(); const em = n => n + RUN + '@x.com';
   await t('Privacidade: excluir conta exige senha e a palavra EXCLUIR e apaga todos os dados da pessoa', async () => {
     const email = em('del'), dados = { name:'Pessoa Teste', email, password:'123456', kind:'amador' };
     await API.post('/auth/register', dados);
-    await API.post('/posts', { caption:'Meu prato', stars:4, recipeId:'risoto-funghi', chefId:'torino' });
     await API.post('/checkout', { type:'receita', refId:'risoto-funghi', chefId:'torino', amount:34.9, metodo:'pix' });
+    await API.post('/posts', { caption:'Meu prato', stars:4, recipeId:'risoto-funghi', chefId:'torino' });
     await err(API.post('/me/delete', { password:'errada', confirm:'EXCLUIR' }), 401, 'senha');
     await err(API.post('/me/delete', { password:'123456', confirm:'excluir' }), 422, 'EXCLUIR');
     assert.strictEqual((await API.get('/posts')).posts.filter(p => p.name === 'Pessoa Teste').length, 1);

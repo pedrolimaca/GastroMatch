@@ -22,3 +22,5 @@ O endpoint público da Vercel respondeu e servia a versão integrada pelo primei
 4. Depois de homologar, faça backup do banco do projeto publicado. Aplique o mesmo SQL no Supabase de produção e integre o PR da revisão na mesma janela. A nova função `gm_recipe_video` substitui a entrega do link pelo catálogo. Confira a publicação no Vercel e repita os fluxos essenciais com dados de teste.
 
 A revisão preserva leitura de aulas vindas de uma versão antiga do catálogo durante a transição. Os controles de acesso na API dependem da aplicação do SQL. Consulte [manual e variáveis](MANUAL.md).
+
+Na revisão de fechamento, confirme também que um cozinheiro só publica com acesso à receita, que uma foto inválida é rejeitada e que as orientações registradas no kit aparecem no checkout e no histórico. [Conferência da ERS 3.0](CONFERENCIA-ERS.md)

@@ -1,0 +1,10 @@
+flowchart TD
+  A([Início]) --> B["Criador informa cadastro e referência do comprovante"]
+  B --> C{Termo e dados válidos?}
+  C -- Não --> B
+  C -- Sim --> D["Criar perfil PENDENTE"]
+  D --> E{"Admin aprova?"}
+  E -- Sim --> F["Ativar publicação de receitas e kits"]
+  E -- Não --> G["Registrar rejeição"]
+  F --> H([Fim])
+  G --> H

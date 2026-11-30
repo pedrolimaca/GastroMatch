@@ -26,7 +26,7 @@ function ensureChef(id, name, raio){
 function toFrontRecipe(r, fromCatalog = false){
   const kit = r.ingredientes && r.ingredientes.length ? r.ingredientes.map(i => [esc(i), '']) : [['Ingredientes a definir', '']];
   return { id:r.id, custom:true, name:esc(r.name), chef:r.chefId, time:esc(r.time), minutes:r.minutes, difficulty:'média', portions:'2 pessoas', price:r.price,
-    cat:r.categoria || 'alta', rating:0, reviews:0, kitPrice:r.kitPrice || 0, kitsLeft:5, img:r.img || IMG.risoto, hasVideo:r.hasVideo ?? !!r.video, legacyVideo:fromCatalog && r.hasVideo === undefined ? r.video : '', restricao:r.restricao, kit,
+    cat:r.categoria || 'alta', rating:0, reviews:0, kitPrice:r.kitPrice || 0, kitsLeft:5, img:r.img || IMG.risoto, hasVideo:r.hasVideo ?? !!r.video, legacyVideo:fromCatalog && r.hasVideo === undefined ? r.video : '', restricao:r.restricao, kit, kitPortions:r.kitPortions, kitGuide:r.kitGuide,
     instrucoes: r.instrucoes && r.instrucoes.length ? r.instrucoes.map(esc) : [esc(r.desc) || 'Modo de preparo em edição.'],
     testi:{ quote:'Em breve as primeiras avaliações.', name:'GastroMatch' }, status:r.status };
 }
@@ -215,12 +215,16 @@ function startKitPayment(recipeId){
 
 /* ---------- comunidade (RF06) ---------- */
 async function submitPost(){
-  const recipeId = document.getElementById('postRecipeSel').value, caption = document.getElementById('postCaption').value.trim();
-  if(!caption){ showToast('Escreva um comentário antes de publicar.'); return; }
+  const recipeId = document.getElementById('postRecipeSel').value;
+  const caption = document.getElementById('postCaption').value.trim();
+  const error = document.getElementById('postError'), submit = document.getElementById('postSubmit');
+  if(!caption){ error.textContent = 'Escreva um comentário antes de publicar.'; return; }
+  submit.disabled = true;
   try{
-    await API.post('/posts', { recipeId, caption, stars:postDraftStars, img:postDraftImg, chefId:recipeById(recipeId).chef });
-    await loadCatalog(); closePostModal(); showToast('Resultado publicado na comunidade.'); goToTab('community');
-  }catch(e){ showToast(e.message); }
+    const {post} = await API.post('/posts', { recipeId, caption, stars:postDraftStars, img:postDraftImg });
+    communityPosts.unshift(post);
+    closePostModal(); showToast('Resultado publicado na comunidade.'); goToTab('community');
+  }catch(e){ error.textContent = e.message; submit.disabled = false; }
 }
 
 /* ---------- painel do criador ---------- */
@@ -316,6 +320,8 @@ function renderNewRecipe(id){
     <div class="field"><label for="nrTempo">Tempo de preparo (minutos)</label><input id="nrTempo" type="number" min="1" value="${r.minutes}" placeholder="40"></div>
     <div class="field"><label for="nrPreco">Preço de acesso avulso, Pay-Per-View (R$)</label><input id="nrPreco" type="number" step="0.10" min="0" value="${r.price}" placeholder="29.90"></div>
     <div class="field"><label for="nrKit">Valor do kit de ingredientes (R$, deixe vazio se não houver kit)</label><input id="nrKit" type="number" step="0.10" min="0" value="${r.kitPrice || ''}"></div>
+    <div class="field"><label for="nrKitPortions">Porções do kit</label><textarea id="nrKitPortions" rows="3" placeholder="Arroz | 200 g">${esc((r.kitPortions || []).join('\n'))}</textarea><small class="hint">Obrigatório ao oferecer um kit. Use uma linha por item no formato ingrediente | quantidade unidade.</small></div>
+    <div class="field"><label for="nrKitGuide">Orientações de aproveitamento do kit</label><textarea id="nrKitGuide" rows="3" maxlength="1200" placeholder="Como aproveitar os ingredientes que sobrarem?">${esc(r.kitGuide)}</textarea><small class="hint">Obrigatório ao oferecer um kit.</small></div>
     <div class="field"><label for="nrIng">Ingredientes (um por linha, ex: Arroz arbóreo, 200g)</label><textarea id="nrIng" rows="4">${esc((r.ingredientes || []).join('\n'))}</textarea></div>
     <div class="field"><label for="nrPassos">Modo de preparo (um passo por linha)</label><textarea id="nrPassos" rows="4">${esc((r.instrucoes || []).join('\n'))}</textarea></div>
     <div class="field"><label for="nrVideo">Link da videoaula (opcional)</label>
@@ -347,7 +353,7 @@ function previewRecipeVideo(){
 }
 async function publishRecipe(asDraft){
   const g = id => document.getElementById(id).value;
-  const body = { name:g('nrTitle'), desc:g('nrDesc'), restricao:g('nrRestricao'), categoria:g('nrCategoria'), minutes:g('nrTempo'), price:g('nrPreco'), kitPrice:g('nrKit'), ingredientes:g('nrIng'), instrucoes:g('nrPassos'), video:g('nrVideo'), img:nrImg, draft:asDraft };
+  const body = { name:g('nrTitle'), desc:g('nrDesc'), restricao:g('nrRestricao'), categoria:g('nrCategoria'), minutes:g('nrTempo'), price:g('nrPreco'), kitPrice:g('nrKit'), kitPortions:g('nrKitPortions'), kitGuide:g('nrKitGuide'), ingredientes:g('nrIng'), instrucoes:g('nrPassos'), video:g('nrVideo'), img:nrImg, draft:asDraft };
   const field = document.getElementById('nrVideo'), error = document.getElementById('nrError');
   error.replaceChildren();
   const video = body.video.trim();
@@ -356,6 +362,8 @@ async function publishRecipe(asDraft){
     field.focus();
     return;
   }
+  try{ Checkout.kitDetails(body, null, (status, message) => { throw new Error(message); }); }
+  catch(e){ error.innerHTML = fmtErr(e); return; }
   body.video = video;
   const buttons = error.nextElementSibling.querySelectorAll('button');
   buttons.forEach(button => { button.disabled = true; });
@@ -418,7 +426,7 @@ function switchTab(name, el){
 }
 function reviewsHtml(r){
   const ps = communityPosts.filter(p => p.recipeId === r.id), rated = ps.filter(p => p.stars > 0), avg = rated.length ? rated.reduce((a, p) => a + p.stars, 0) / rated.length : 0;
-  return `<div class="review-head"><b>${avg ? avg.toFixed(1).replace('.', ',') + ' de 5' : 'Sem notas ainda'}</b><span>${ps.length} comentário(s) da comunidade</span><button class="tiny-btn" onclick="requireLogin(openPostModal)">postar avaliação</button></div>`
+  return `<div class="review-head"><b>${avg ? avg.toFixed(1).replace('.', ',') + ' de 5' : 'Sem notas ainda'}</b><span>${ps.length} comentário(s) da comunidade</span><button class="tiny-btn" onclick="openPostModal('${r.id}')">postar avaliação</button></div>`
     + ps.map(p => `<div class="review"><div class="review-top"><b>${esc(p.name)}</b>${p.stars ? '<span class="stars">' + '★'.repeat(p.stars) + '</span>' : ''}</div><p>${esc(p.caption)}</p>${p.reply ? '<p class="post-reply">Resposta do restaurante: ' + esc(p.reply) + '</p>' : ''}</div>`).join('')
     + `<div class="testi-card"><span class="stars">${STARS5}</span><p>"${r.testi.quote}"</p><span class="who">${r.testi.name}, fez esta receita</span></div>`;
 }

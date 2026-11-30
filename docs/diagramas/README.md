@@ -16,3 +16,11 @@ Cada diagrama tem fonte Mermaid (`.mmd`) e visualização em SVG. O diagrama de 
 | Sequência de compra e logística do kit | [SVG](sequencia-kit.svg) | [MMD](sequencia-kit.mmd) |
 | Atividade de publicação | [SVG](atividade-publicacao.svg) | [MMD](atividade-publicacao.mmd) |
 | Atividade de checkout | [SVG](atividade-checkout.svg) | [MMD](atividade-checkout.mmd) |
+| Sequência de publicação de receita e aula | [SVG](sequencia-publicacao.svg) | [MMD](sequencia-publicacao.mmd) |
+| Sequência de compra e assinatura | [SVG](sequencia-compra.svg) | [MMD](sequencia-compra.mmd) |
+| Sequência de comunidade | [SVG](sequencia-comunidade.svg) | [MMD](sequencia-comunidade.mmd) |
+| Sequência de perfil | [SVG](sequencia-perfil.svg) | [MMD](sequencia-perfil.mmd) |
+| Sequência de catálogo | [SVG](sequencia-catalogo.svg) | [MMD](sequencia-catalogo.mmd) |
+| Sequência de exclusão de conta | [SVG](sequencia-exclusao.svg) | [MMD](sequencia-exclusao.mmd) |
+| Atividade de curadoria | [SVG](atividade-curadoria.svg) | [MMD](atividade-curadoria.mmd) |
+| Atividade de pedido de kit | [SVG](atividade-kit.svg) | [MMD](atividade-kit.mmd) |

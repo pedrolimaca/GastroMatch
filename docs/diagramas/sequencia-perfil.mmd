@@ -1,0 +1,17 @@
+sequenceDiagram
+  actor U as Usuário
+  participant UI as Perfil
+  participant API as Camada de dados
+  participant DB as SQLite ou Supabase
+  U->>UI: Abre o perfil
+  UI->>API: Solicita identificação e atividade
+  API->>DB: Consulta dados da conta autenticada
+  API-->>UI: Mostra informações do perfil
+  alt Alterar nome
+    UI->>API: Envia o novo nome
+    API->>DB: Atualiza nome validado
+  else Trocar senha
+    UI->>API: Envia senha atual e senha nova
+    API->>DB: Confirma credencial e atualiza hash
+  end
+  API-->>UI: Confirma a alteração ou informa erro

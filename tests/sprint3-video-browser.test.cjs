@@ -71,6 +71,9 @@ async function signIn(page, email, password){
     await creator.locator('#nrTitle').fill('Aula teste GastroMatch');
     await creator.locator('#nrPreco').fill('20.00');
     await creator.locator('#nrTempo').fill('15');
+    await creator.locator('#nrKit').fill('35');
+    await creator.locator('#nrKitPortions').fill('Arroz | 200 g');
+    await creator.locator('#nrKitGuide').fill('Use o arroz restante em outra refeição.');
     await creator.locator('#nrIng').fill('Arroz');
     await creator.locator('#nrPassos').fill('Toste o arroz.');
     await creator.locator('#nrVideo').fill('http://example.test/aula.mp4');
@@ -109,6 +112,10 @@ async function signIn(page, email, password){
     await buyer.getByText('Videoaula exclusiva',{exact:true}).waitFor();
     assert.equal(await buyer.locator('[data-p="video"] iframe').count(),0);
     await signIn(buyer,'marina@email.com','123456');
+    await open(buyer, section);
+    await buyer.getByRole('button',{name:'Avaliações',exact:true}).click();
+    await buyer.getByRole('button',{name:'postar avaliação',exact:true}).click();
+    await buyer.getByText(/Desbloqueie a receita com uma conta/).waitFor();
 
     await open(creator,'new-recipe/'+section.split('/')[1]);
     await creator.locator('#nrVideo').fill('https://youtu.be/abcdefghijk');
@@ -128,6 +135,31 @@ async function signIn(page, email, password){
     await buyer.getByRole('button',{name:'Receita',exact:true}).click();
     assert.equal(await buyer.locator('[data-p="video"] iframe').count(),0);
     console.log('PASS  Compra simulada libera YouTube no celular e trocar de seção remove o player.');
+    await buyer.getByRole('button',{name:'Avaliações',exact:true}).click();
+    await buyer.getByRole('button',{name:'postar avaliação',exact:true}).click();
+    const form = buyer.locator('#postModalBackdrop');
+    await form.locator('#postFileInput').setInputFiles({name:'duvida.txt',mimeType:'text/plain',buffer:Buffer.from('texto')});
+    await form.getByText(/Formato de arquivo não suportado/).waitFor();
+    await form.locator('#postFileInput').setInputFiles(path.resolve(__dirname,'../docs/sprint-3/evidencias/01-catalogo.png'));
+    await form.locator('#postPreview').waitFor({state:'visible'});
+    await form.locator('#postStars').selectOption('0');
+    await form.locator('#postCaption').fill('Dúvida de teste com foto válida');
+    await form.getByRole('button',{name:'Publicar',exact:true}).click();
+    await buyer.getByText('Dúvida de teste com foto válida',{exact:true}).waitFor();
+    console.log('PASS  Comunidade bloqueia antes da compra, rejeita arquivo inválido e publica dúvida sem nota com foto.');
+
+    await open(buyer,'checkout/'+section.split('/')[1]);
+    await buyer.getByText('200 g',{exact:true}).waitFor();
+    await buyer.getByText(/Use o arroz restante/).waitFor();
+    await buyer.locator('[data-pickup]').click();
+    await buyer.locator('#terms').check();
+    await buyer.locator('#kitBuyBtn').click();
+    await buyer.locator('#payBox').getByText('PIX',{exact:true}).click();
+    await buyer.locator('#payBtn').click();
+    await buyer.waitForURL('**/#community');
+    await open(buyer,'profile');
+    await buyer.getByText(/Aproveitamento: Use o arroz restante/).waitFor();
+    console.log('PASS  Kit mostra porções e orientação no checkout e guarda a orientação no pedido.');
     assert.deepEqual(errors,[]);
   }finally{
     await browser.close();

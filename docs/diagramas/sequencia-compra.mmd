@@ -1,0 +1,15 @@
+sequenceDiagram
+  actor U as Cozinheiro
+  participant UI as Checkout
+  participant API as Node ou RPC
+  participant DB as Banco
+  U->>UI: Escolhe receita avulsa ou assinatura
+  UI->>API: Envia item, método e cupom
+  API->>DB: Consulta catálogo e determina o valor
+  alt Pagamento simulado aprovado
+    API->>DB: Registra transação e concede acesso
+    API-->>UI: Libera receita ou catálogo
+  else Pagamento simulado recusado
+    API->>DB: Registra recusa
+    API-->>UI: Indica erro 402
+  end

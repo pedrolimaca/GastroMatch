@@ -1,0 +1,18 @@
+sequenceDiagram
+  actor U as Cozinheiro
+  participant UI as Comunidade
+  participant API as Node ou RPC
+  participant DB as Banco
+  actor C as Criador
+  U->>UI: Seleciona receita liberada, escreve e anexa foto opcional
+  UI->>UI: Valida a imagem e prepara a prévia
+  UI->>API: Envia receita, nota, texto e imagem opcional
+  API->>DB: Consulta receita e compra ou assinatura
+  alt Dados e acesso válidos
+    API->>DB: Publica com o criador associado à receita
+    C->>API: Responde pelo painel
+    API->>DB: Valida autoria e grava resposta
+    API-->>UI: Feed exibe publicação e resposta
+  else Dados inválidos ou receita bloqueada
+    API-->>UI: Informa o motivo e preserva o formulário
+  end

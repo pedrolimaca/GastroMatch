@@ -129,6 +129,9 @@ create table if not exists public.post_comunidade (
   criado_em timestamptz not null default now()
 );
 
+alter table public.kit_ingrediente add column if not exists orientacoes text not null default '';
+alter table public.pedido_kit add column if not exists orientacoes text not null default '';
+
 create index if not exists idx_receita_status on public.receita(status);
 create index if not exists idx_tx_chef on public.transacao_financeira(chef_id);
 create index if not exists idx_pedido_chef on public.pedido_kit(chef_id);
@@ -244,7 +247,9 @@ language sql stable as $$
     'createdAt', public.gm_d(r.criado_em), 'name', r.titulo, 'desc', r.descricao,
     'restricao', r.categoria_restricao, 'categoria', r.categoria,
     'minutes', r.tempo_preparo_min, 'time', r.tempo_preparo_min::text || ' min',
-    'price', r.preco, 'kitPrice', coalesce(k.valor_kit, 0), 'video', r.link_videoaula, 'img', r.imagem,
+    'price', r.preco, 'kitPrice', coalesce(k.valor_kit, 0),
+    'kitGuide', coalesce(k.orientacoes, ''), 'kitPortions', case when coalesce(k.orientacoes, '') = ''
+      then '[]'::jsonb else k.composicao::jsonb end, 'video', r.link_videoaula, 'img', r.imagem,
     'ingredientes', r.ingredientes, 'instrucoes', r.instrucoes)
   from public.receita r
   join public.criador_conteudo c on c.id = r.id_criador
@@ -263,7 +268,7 @@ create or replace function public.gm_order_json(p_id bigint) returns jsonb
 language sql stable as $$
   select jsonb_build_object('id', o.id, 'userId', o.id_usuario, 'buyer', us.nome, 'recipeId', o.id_receita,
     'recipeName', o.nome_receita, 'chefId', o.chef_id, 'valor', o.valor, 'entrega', o.entrega, 'slot', o.janela,
-    'cep', o.cep, 'status', o.status, 'date', public.gm_d(o.criado_em))
+    'cep', o.cep, 'kitGuide', o.orientacoes, 'status', o.status, 'date', public.gm_d(o.criado_em))
   from public.pedido_kit o join public.usuario us on us.id = o.id_usuario where o.id = p_id
 $$;
 
@@ -381,15 +386,43 @@ begin
   return v_url;
 end $$;
 
-create or replace function public.gm_kit_save(p_id bigint, p_valor numeric, p_comp text) returns void
+drop function if exists public.gm_kit_save(bigint, numeric, text);
+create or replace function public.gm_kit_save(p_id bigint, p_data jsonb) returns void
 language plpgsql as $$
+declare
+  v_price numeric := coalesce(public.gm_num(p_data->>'kitPrice'), 0);
+  v_guide text;
+  v_portions jsonb;
+  v_line text;
+  v_amount text[];
 begin
-  if p_valor > 0 then
-    insert into public.kit_ingrediente (id_receita, composicao, valor_kit) values (p_id, p_comp, p_valor)
-    on conflict (id_receita) do update set composicao = excluded.composicao, valor_kit = excluded.valor_kit;
-  else
+  if v_price <= 0 then
     delete from public.kit_ingrediente where id_receita = p_id;
+    return;
   end if;
+  select orientacoes, case when orientacoes <> '' then composicao::jsonb end into v_guide, v_portions
+    from public.kit_ingrediente where id_receita = p_id;
+  if p_data ? 'kitGuide' then
+    v_guide := case when jsonb_typeof(p_data->'kitGuide') = 'string' then btrim(p_data->>'kitGuide') end;
+  end if;
+  if p_data ? 'kitPortions' then
+    v_portions := case when jsonb_typeof(p_data->'kitPortions') = 'string' then public.gm_lines(p_data->>'kitPortions') end;
+  end if;
+  if coalesce(v_guide, '') = '' or char_length(v_guide) > 1200 then
+    perform public.gm_fail(422, 'Informe as orientações de aproveitamento do kit (até 1200 caracteres).');
+  end if;
+  if coalesce(jsonb_array_length(v_portions), 0) not between 1 and 40 then
+    perform public.gm_fail(422, 'Informe as porções no formato ingrediente | quantidade unidade, por exemplo Arroz | 200 g.');
+  end if;
+  for v_line in select jsonb_array_elements_text(v_portions) loop
+    v_amount := regexp_match(v_line, '^([^|]+)[|][[:space:]]*([0-9]+([,.][0-9]+)?)[[:space:]]*[a-zA-ZÀ-ÿ]+$');
+    if v_amount is null or btrim(v_amount[1]) = '' or char_length(v_line) > 160 or replace(v_amount[2], ',', '.')::numeric <= 0 then
+      perform public.gm_fail(422, 'Informe as porções no formato ingrediente | quantidade unidade, por exemplo Arroz | 200 g.');
+    end if;
+  end loop;
+  insert into public.kit_ingrediente (id_receita, composicao, valor_kit, orientacoes)
+  values (p_id, v_portions::text, v_price, v_guide)
+  on conflict (id_receita) do update set composicao = excluded.composicao, valor_kit = excluded.valor_kit, orientacoes = excluded.orientacoes;
 end $$;
 
 -- ---------------------------------------------------------------------
@@ -517,7 +550,7 @@ begin
           public.gm_video_validate(p_data, ''), coalesce(p_data->>'img', ''),
           case when coalesce(p_data->>'draft', '') = 'true' then 'RASCUNHO' else 'PUBLICADA' end)
   returning id into v_id;
-  perform public.gm_kit_save(v_id, coalesce(public.gm_num(p_data->>'kitPrice'), 0), v_ing::text);
+  perform public.gm_kit_save(v_id, p_data);
   return jsonb_build_object('recipe', public.gm_recipe_json(v_id));
 end $$;
 
@@ -534,6 +567,12 @@ begin
   v_status := case when nullif(p_data->>'status', '') is null then r.status
                    when p_data->>'status' = 'publicada' then 'PUBLICADA' else 'RASCUNHO' end;
   if nullif(p_data->>'status', '') is not null and btrim(coalesce(p_data->>'name', '')) = '' then
+    if v_status = 'PUBLICADA' and r.status <> 'PUBLICADA' and exists (
+      select 1 from public.kit_ingrediente where id_receita = r.id and valor_kit > 0
+    ) then
+      perform public.gm_kit_save(r.id, (select jsonb_build_object('kitPrice', valor_kit)
+        from public.kit_ingrediente where id_receita = r.id));
+    end if;
     update public.receita set status = v_status where id = r.id;
   else
     perform public.gm_recipe_validate(p_data);
@@ -548,7 +587,7 @@ begin
       link_videoaula = public.gm_video_validate(p_data, r.link_videoaula), imagem = coalesce(nullif(p_data->>'img', ''), r.imagem),
       status = v_status
     where id = r.id;
-    perform public.gm_kit_save(r.id, coalesce(public.gm_num(p_data->>'kitPrice'), 0), v_ing::text);
+    perform public.gm_kit_save(r.id, p_data);
   end if;
   return jsonb_build_object('recipe', public.gm_recipe_json(r.id));
 end $$;
@@ -574,7 +613,7 @@ language plpgsql security definer set search_path = public as $$
 declare
   u public.usuario;
   v_price numeric; v_valor numeric; v_desc numeric;
-  v_type text; v_chef text; v_ref text; v_cupom text; v_title text;
+  v_type text; v_chef text; v_ref text; v_cupom text; v_title text; v_guide text;
   v_dist numeric; v_raio numeric; v_metodo text; v_recusado boolean;
   v_tid bigint; v_oid bigint;
 begin
@@ -593,9 +632,11 @@ begin
   else
     select d.chef_id, d.titulo, case when v_type = 'kit' then d.valor_kit else d.preco end
       into v_chef, v_title, v_price from public.catalogo_demo d where d.id = v_ref;
-    if not found then
-      select c.chef_id, r.titulo, case when v_type = 'kit' then k.valor_kit else r.preco end
-        into v_chef, v_title, v_price
+    if found then
+      v_guide := 'Separe apenas as porções necessárias antes de cozinhar. Planeje outra receita para aproveitar os ingredientes que sobrarem.';
+    else
+      select c.chef_id, r.titulo, case when v_type = 'kit' then k.valor_kit else r.preco end, k.orientacoes
+        into v_chef, v_title, v_price, v_guide
         from public.receita r join public.criador_conteudo c on c.id = r.id_criador
         left join public.kit_ingrediente k on k.id_receita = r.id
         where v_ref ~ '^r[1-9][0-9]{0,17}$' and r.id = substring(v_ref from '^r([1-9][0-9]{0,17})$')::bigint
@@ -661,9 +702,9 @@ begin
     insert into public.assinatura (id_usuario, chef_id, id_transacao) values (u.id, v_chef, v_tid)
     on conflict (id_usuario, chef_id) do nothing;
   else
-    insert into public.pedido_kit (id_usuario, id_receita, nome_receita, chef_id, valor, entrega, janela, cep)
+    insert into public.pedido_kit (id_usuario, id_receita, nome_receita, chef_id, valor, entrega, janela, cep, orientacoes)
     values (u.id, v_ref, v_title, v_chef, v_valor, coalesce(p_data->>'entrega', 'entrega'),
-            coalesce(p_data->>'slot', ''), coalesce(p_data->>'cep', ''))
+            coalesce(p_data->>'slot', ''), coalesce(p_data->>'cep', ''), coalesce(v_guide, ''))
     returning id into v_oid;
   end if;
   return jsonb_build_object('refused', false, 'tx', public.gm_tx_json(v_tid),
@@ -678,19 +719,40 @@ $$;
 
 create or replace function public.gm_post_create(p_data jsonb) returns jsonb
 language plpgsql security definer set search_path = public as $$
-declare u public.usuario; v_stars numeric; v_id bigint;
+declare u public.usuario; v_stars numeric; v_id bigint; v_chef text;
+  v_recipe text := p_data->>'recipeId'; v_image text := nullif(p_data->>'img', '');
 begin
   u := public.gm_need_user();
+  if u.perfil <> 'amador' then
+    perform public.gm_fail(403, 'Apenas cozinheiros podem publicar na comunidade.');
+  end if;
   if btrim(coalesce(p_data->>'caption', '')) = '' then
     perform public.gm_fail(422, 'Escreva um comentário antes de publicar.');
   end if;
   v_stars := public.gm_num(p_data->>'stars');
-  if v_stars is null or v_stars < 0 or v_stars > 5 then
+  if v_stars is null or v_stars < 0 or v_stars > 5 or trunc(v_stars) <> v_stars then
     perform public.gm_fail(422, 'Nota inválida.');
   end if;
+  if v_image is not null and (char_length(v_image) > 1400000 or
+    v_image !~ '^data:image/(jpeg;base64,/9j/|png;base64,iVBORw0KGgo|gif;base64,R0lGOD|webp;base64,UklGR)[A-Za-z0-9+/]*={0,2}$') then
+    perform public.gm_fail(422, 'Formato de arquivo não suportado. Use JPG, PNG, WebP ou GIF.');
+  end if;
+  select chef_id into v_chef from public.catalogo_demo where id = v_recipe;
+  if not found then
+    select c.chef_id into v_chef from public.receita r join public.criador_conteudo c on c.id = r.id_criador
+    where r.id::text = substring(v_recipe from '^r([1-9][0-9]*)$') and r.status = 'PUBLICADA';
+  end if;
+  if v_chef is null or not exists (
+    select 1 from public.criador_conteudo where chef_id = v_chef and status_validacao = 'APROVADO'
+  ) then
+    perform public.gm_fail(404, 'Receita indisponível.');
+  end if;
+  if not exists (select 1 from public.acesso_receita where id_usuario = u.id and id_receita = v_recipe)
+    and not exists (select 1 from public.assinatura where id_usuario = u.id and chef_id = v_chef) then
+    perform public.gm_fail(403, 'Desbloqueie a receita antes de publicar na comunidade.');
+  end if;
   insert into public.post_comunidade (id_usuario, id_receita, chef_id, legenda, estrelas, imagem)
-  values (u.id, coalesce(p_data->>'recipeId', ''), coalesce(p_data->>'chefId', ''), btrim(p_data->>'caption'),
-          round(v_stars)::int, nullif(p_data->>'img', ''))
+  values (u.id, v_recipe, v_chef, btrim(p_data->>'caption'), v_stars::int, v_image)
   returning id into v_id;
   return jsonb_build_object('post', public.gm_post_json(v_id));
 end $$;

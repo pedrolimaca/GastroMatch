@@ -11,6 +11,15 @@
 | SQL completo aplicado duas vezes, com catálogo, checkout e exclusão | Cinco grupos de verificações passaram | [Log](sprint-3/evidencias/postgres.txt) |
 | Chromium sobre SQLite | Cinco fluxos de interface passaram, sem erros de execução do JavaScript capturados | [Log](sprint-3/evidencias/chromium.txt) |
 
+## Fechamento da ERS 3.0
+
+| Verificação | Resultado | Evidência |
+|---|---|---|
+| Regras locais, SQLite e adaptador Supabase | 29 cenários no local, 29 no SQLite e 15 no adaptador simulado. Incluem rejeição de foto, nota inválida, falta de acesso e campos obrigatórios do kit. | [Local](sprint-3/evidencias/fechamento-ers/local.txt) · [SQLite](sprint-3/evidencias/fechamento-ers/sqlite.txt) |
+| PostgreSQL e autenticação | Aplicação do SQL, autorização, kit, publicação com acesso, perfil e exclusão. | [GoTrue e PostgREST](sprint-3/evidencias/fechamento-ers/auth-integracao.txt) · [PGlite](sprint-3/evidencias/fechamento-ers/postgres.txt) |
+| Migração de base existente | Kits e pedidos da versão anterior mantiveram os dados no SQLite e no PostgreSQL. | [Migração](sprint-3/evidencias/fechamento-ers/migracao.txt) |
+| Chromium | 18 rotas em três larguras. Vídeo, compra, foto inválida e válida, dúvida sem nota, porções e orientação no pedido. | [Log](sprint-3/evidencias/fechamento-ers/chromium.txt) |
+
 ## Revisão de videoaulas
 
 | Execução | Resultado | Evidência |

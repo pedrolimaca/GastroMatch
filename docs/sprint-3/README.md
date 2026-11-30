@@ -2,8 +2,8 @@
 
 | Entregável | Local |
 |---|---|
-| MVP e código versionado | Branch `sprint-3/videoaulas-homologacao`, execução por `npm start` |
-| ERS final | [ERS](../ERS.md) |
+| MVP e código versionado | Branch `sprint-3/fechamento-ers`, execução por `npm start` |
+| ERS final | [ERS](../ERS.md) e [conferência da versão 3.0](CONFERENCIA-ERS.md) |
 | Diagramas | [Modelagem](../diagramas/README.md) |
 | Banco de dados | [SQLite](../../server/schema.sql) e [PostgreSQL](../../server/supabase.sql) |
 | API | [Contrato](../API.md) |

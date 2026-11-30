@@ -1,0 +1,16 @@
+sequenceDiagram
+  actor C as Criador aprovado
+  participant UI as Editor de receita
+  participant API as Node ou RPC
+  participant DB as Banco
+  C->>UI: Preenche receita e testa o link da aula
+  opt Receita oferece kit
+    C->>UI: Informa quantidade, unidade e aproveitamento
+  end
+  UI->>API: Salva como rascunho ou publica
+  API->>DB: Valida o perfil e grava receita e kit
+  alt Publicada
+    API-->>UI: Receita visível no catálogo
+  else Rascunho
+    API-->>UI: Receita visível no painel do criador
+  end
