@@ -123,3 +123,9 @@ O adaptador `js/supabase.js` conserva o contrato acima para a interface. A auten
 | Painéis | `gm_dashboard`, `gm_creator_radius(p_raio)`, `gm_order_status(p_id, p_status)`, `gm_admin_overview`, `gm_admin_creator(p_id, p_acao)` |
 
 O checkout RPC recebe `card_ok` em vez do número de cartão. Uma recusa devolve `refused: true` para preservar a transação no PostgreSQL. O adaptador apresenta status 402 à interface. Códigos PostgreSQL `GMxxx` são traduzidos para o status equivalente na aplicação. A troca de senha usa Supabase Auth. A exclusão verifica a senha novamente no PostgreSQL e remove a conta autenticada.
+
+### Comprovante de qualificação
+
+- `POST /creator/document` recebe `{ name, content }`, onde `content` é o arquivo em Base64. A conta autenticada envia apenas para o próprio perfil de criador. Formatos aceitos: PDF, PNG e JPEG de até 2 MB.
+- `GET /admin/creators/:id/document` devolve `{ document: { name, mime, content } }`. O acesso exige conta administrativa. A listagem da curadoria recebe apenas nome e indicador de disponibilidade.
+- Comprovantes registrados antes deste recurso têm apenas o nome. O criador pode reenviar pelo painel. No Supabase, reaplique `server/supabase.sql` para instalar as funções e a tabela privada; no SQLite, a tabela é criada ao iniciar o servidor.

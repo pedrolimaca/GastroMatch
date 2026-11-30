@@ -20,6 +20,12 @@ CREATE TABLE IF NOT EXISTS criador_conteudo (
   termo_sanitario_aceito INTEGER NOT NULL DEFAULT 0,
   raio_entrega_km REAL NOT NULL DEFAULT 5 CHECK (raio_entrega_km BETWEEN 1 AND 15)
 );
+CREATE TABLE IF NOT EXISTS comprovante_criador (
+  id_criador INTEGER PRIMARY KEY REFERENCES criador_conteudo(id) ON DELETE CASCADE,
+  nome TEXT NOT NULL,
+  mime TEXT NOT NULL CHECK (mime IN ('application/pdf', 'image/png', 'image/jpeg')),
+  conteudo TEXT NOT NULL
+);
 CREATE TABLE IF NOT EXISTS receita (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   id_criador INTEGER NOT NULL REFERENCES criador_conteudo(id) ON DELETE CASCADE,

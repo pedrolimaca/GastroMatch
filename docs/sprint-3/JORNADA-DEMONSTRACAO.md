@@ -7,7 +7,7 @@ O modo de demonstração abre um cardápio fictício no navegador. A sessão e o
 ## Restaurante e curadoria
 
 1. Em **Criar conta → Chef / Restaurante**, selecione **Restaurante**. Informe nome, e-mail de teste, senha e raio de entrega. Anexe um comprovante fictício e aceite o termo sanitário para testar o cadastro.
-2. Entre como **Administrador** pelo atalho de contas de teste. Na aba **Curadoria**, localize o novo cadastro e aprove-o.
+2. Entre como **Administrador** pelo atalho de contas de teste. Na aba **Curadoria**, localize o novo cadastro, clique em **Ver certificado** para conferir o comprovante e aprove o cadastro.
 3. Entre pelo perfil criado. Em **Meu painel → Receitas → Nova receita**, informe título, categoria, tempo, preço, ingredientes e preparo. Para oferecer kit, adicione preço, porções e orientação. Cole o link da aula, clique em **Testar videoaula** e publique.
 4. A Quintal do Vale já vem aprovada no modo de demonstração. Para editar as três receitas de exemplo, abra [o login de demonstração](https://gastro-match.vercel.app/?demo=1#login) e selecione **Restaurante Quintal do Vale**.
 

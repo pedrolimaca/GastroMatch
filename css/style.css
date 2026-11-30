@@ -474,8 +474,6 @@ html[data-theme="dark"] .bt-item.active{ color:var(--olive); }
 .type-card span{ font-size:11.5px; color:var(--ink-soft); }
 .checkbox-row{ display:flex; gap:9px; align-items:flex-start; font-size:12px; color:var(--ink-soft); margin:16px 0; line-height:1.6; }
 .checkbox-row input{ margin-top:3px; }
-.file-drop{ border:1px dashed var(--line); padding:16px; text-align:center; font-size:12px; color:var(--ink-soft); cursor:pointer; }
-.file-drop.has-file{ border-color:var(--olive); color:var(--olive); }
 .userchip{ display:flex; align-items:center; gap:8px; font-size:13px; cursor:pointer; }
 .userchip .av{ width:28px; height:28px; border-radius:50%; background:var(--yolk); display:flex; align-items:center; justify-content:center; font-family:'Fraunces',serif; font-style:italic; font-size:12px; color:var(--noir); flex-shrink:0; }
 
@@ -741,3 +739,19 @@ html[data-theme="dark"] .danger-btn{ color:#1F1C17; }
 .payment-page .auth-card > .auth-sub:last-child{ margin:18px 0 0; }
 .payment-page .modal-actions{ flex-wrap:wrap; }
 .payment-page #payCupom{ min-width:0; }
+
+.certificate-form{ margin:24px 0 48px; }
+.certificate-form h3{ margin:0 0 8px; }
+.certificate-status:not(:empty){ margin-top:10px; font-size:13px; }
+#admin-root{ margin-bottom:48px; }
+#admin-root .table-scroll{ margin-top:12px; }
+.certificate-cell{ min-width:155px; max-width:245px; overflow-wrap:anywhere; }
+.certificate-cell small, .certificate-cell button{ display:block; margin-top:5px; text-align:left; }
+.certificate-dialog{
+  max-width:min(440px,calc(100vw - 32px)); padding:20px; margin:auto;
+  background:var(--paper-card); color:var(--ink); border:1px solid var(--line);
+}
+.certificate-dialog::backdrop{ background:rgba(21,19,15,.6); }
+.certificate-dialog h2{ margin:0 0 10px; font-size:19px; }
+.certificate-filename{ overflow-wrap:anywhere; margin-bottom:16px; }
+.certificate-dialog .modal-actions{ flex-wrap:wrap; align-items:center; }

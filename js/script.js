@@ -963,9 +963,7 @@ function renderRegisterAmador(){
     <p class="auth-switch">Já tem conta? <span class="link-inline" onclick="goToTab('login')">Entrar</span></p>
   </div></div>`;
 }
-let regDocAttached = false;
 function renderRegisterCriador(){
-  regDocAttached = false;
   return `<div class="auth-wrap" style="max-width:520px"><div class="auth-card">
     <button class="back-link" onclick="goToTab('register-choice')"><svg class="icon" style="width:14px;height:14px" viewBox="0 0 24 24"><line x1="19" y1="12" x2="5" y2="12"/><polyline points="12 19 5 12 12 5"/></svg> voltar</button>
     <h1 class="auth-title">Cadastro, Chef / Restaurante</h1>
@@ -976,30 +974,24 @@ function renderRegisterCriador(){
     <div class="field"><label>E-mail</label><input id="regCEmail" type="email" placeholder="contato@restaurante.com"></div>
     ${passwordField('regCPass', 'mín. 6 caracteres')}
     <div class="field"><label>Raio de entrega para kits (km)</label><input id="regCRadius" type="number" placeholder="5"></div>
-    <div class="field"><label>Diploma (Chef) ou CNPJ/Alvará (Restaurante)</label>
-      <div class="file-drop" id="fileDrop" onclick="document.getElementById('regCDoc').click()">clique para anexar o comprovante (PDF/imagem)</div>
-      <input type="file" id="regCDoc" accept="application/pdf,image/*" style="display:none" onchange="markDocAttached()">
+    <div class="field">
+      <label for="regCDoc">Diploma, certificado profissional ou comprovante do restaurante</label>
+      <input type="file" id="regCDoc" accept="${Certificates.accept}" aria-describedby="regCDocHint" required>
+      <small class="hint" id="regCDocHint">PDF, PNG ou JPEG de até 2 MB.</small>
     </div>
     <div class="checkbox-row"><input type="checkbox" id="regCSanit"><label for="regCSanit">Declaro ciência e aceito o Termo de Conformidade Sanitária para manipulação e transporte de ingredientes frescos.</label></div>
-    ${registrationPrivacyNotice('O GastroMatch usa seu nome ou razão social, e-mail e senha para criar a conta. O tipo de perfil e o nome do comprovante são usados na curadoria. O raio cadastrado define a área de entrega simulada. Selecione um arquivo fictício, pois o sistema recebe apenas o nome do arquivo.')}
+    ${registrationPrivacyNotice('O GastroMatch usa seu nome ou razão social, e-mail e senha para criar a conta. O tipo de perfil e o arquivo do comprovante são usados na curadoria. O arquivo pode ser consultado por administradores. O raio cadastrado define a área de entrega simulada.')}
     <div id="regCError"></div>
-    <button class="auth-submit" onclick="doRegisterCriador()">Enviar cadastro para curadoria</button>
+    <button class="auth-submit" onclick="doRegisterCriador(this)">Enviar cadastro para curadoria</button>
     <p class="auth-switch">Já tem conta? <span class="link-inline" onclick="goToTab('login')">Entrar</span></p>
   </div></div>`;
 }
-function markDocAttached(){
-  regDocAttached = true;
-  const drop = document.getElementById('fileDrop');
-  const f = document.getElementById('regCDoc').files[0];
-  drop.classList.add('has-file');
-  drop.textContent = '' + (f ? f.name : 'arquivo anexado');
-}
-
 const pageRenderers = { home:renderHome, recipe:renderRecipe, chef:renderChef, checkout:renderCheckout, payment:renderPayment, community:renderCommunity, dashboard:renderDashboard,
   recipes:renderRecipes, nearby:renderNearby, profile:renderProfile, help:renderHelp, contact:renderContact, terms:renderTerms, privacy:renderPrivacy,
   login:renderLogin, 'register-choice':renderRegisterChoice, 'register-amador':renderRegisterAmador, 'register-criador':renderRegisterCriador, 'new-recipe':renderNewRecipe, admin:renderAdmin };
 
 function render(){
+  clearCertificatePreview();
   if(currentPage !== 'payment' && !paymentInProgress) payCtx = null;
   const el = document.getElementById('content');
   el.classList.remove('page-in');

@@ -100,7 +100,8 @@ const SB = (() => {
       if(r.status === 429 || /rate limit/i.test(code + msg)) fail(429, 'Muitas tentativas. Aguarde alguns minutos e tente de novo.');
       fail(r.status || 500, msg || 'Não foi possível criar a conta.');
     }
-    if(!r.j.access_token) fail(422, 'Conta criada! Enviamos um e-mail de confirmação: confirme e depois entre.');
+    if(!r.j.access_token) fail(422, 'Conta criada! Enviamos um e-mail de confirmação: confirme e depois entre.' +
+      (criador ? ' Depois, envie o comprovante em Meu painel.' : ''));
     adoptSession(r.j);
     const me = await rpc('gm_me');
     return { user: me.user };
@@ -189,6 +190,14 @@ const SB = (() => {
   route('PATCH', '/creator', b => rpc('gm_creator_radius', { p_raio: Number(b.raio) }));
   route('PATCH', '/orders/:id', (b, p) => rpc('gm_order_status', { p_id: Number(p[0]), p_status: b.status }));
 
+  route('POST', '/creator/document', b => {
+    needSession();
+    return rpc('gm_creator_document', { p_name:b.name, p_content:b.content });
+  });
+  route('GET', '/admin/creators/:id/document', (b, p) => {
+    needSession();
+    return rpc('gm_admin_document', { p_id:Number(p[0]) });
+  });
   route('GET', '/admin/overview', () => rpc('gm_admin_overview'));
   route('POST', '/admin/creators/:id/:acao', (b, p) => rpc('gm_admin_creator', { p_id: Number(p[0]), p_acao: p[1] }));
 

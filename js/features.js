@@ -130,15 +130,41 @@ async function doRegisterAmador(){
   try{ await API.post('/auth/register', { name, email, password, kind:'amador' }); await loadSession(); showToast('Conta criada. Bem-vindo(a), ' + name.split(' ')[0] + '.'); afterAuth(); }
   catch(e){ box.innerHTML = fmtErr(e); }
 }
-async function doRegisterCriador(){
+async function readCertificate(file){
+  if(!file || file.size > Certificates.limit || !Certificates.accept.split(',').includes(file.type)){
+    throw new Error(Certificates.invalid);
+  }
+  const content = await new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(reader.result.split(',')[1]);
+    reader.onerror = () => reject(new Error('Não foi possível ler o comprovante. Selecione o arquivo novamente.'));
+    reader.readAsDataURL(file);
+  });
+  return Certificates.validate({ name:file.name, content }, (status, message) => { throw new Error(message); });
+}
+
+function sendCertificate({ name, content }){
+  return API.post('/creator/document', { name, content });
+}
+
+async function doRegisterCriador(button){
   const g = id => document.getElementById(id), box = g('regCError');
   const name = g('regCName').value.trim(), email = g('regCEmail').value.trim(), password = g('regCPass').value;
   if(!name || !email || !password){ box.innerHTML = '<div class="field-error">Preencha todos os campos obrigatórios.</div>'; return; }
-  const f = g('regCDoc').files[0];
+  button.disabled = true;
+  box.replaceChildren();
   try{
-    await API.post('/auth/register', { name, email, password, kind:'criador', tipo:g('regTipo').value, raio:g('regCRadius').value || 5, doc:f ? f.name : '', termo:g('regCSanit').checked });
-    await loadSession(); showToast('Cadastro enviado. Perfil Pendente de Validação, curadoria em até 48h.'); goToTab('dashboard');
+    const profile = { name, email, password, kind:'criador', tipo:g('regTipo').value, raio:g('regCRadius').value || 5, termo:g('regCSanit').checked };
+    const file = await readCertificate(g('regCDoc').files[0]);
+    if(!box.isConnected) return;
+    await API.post('/auth/register', { ...profile, doc:file.name });
+    let sent = true;
+    try{ await sendCertificate(file); }catch(e){ sent = false; }
+    await loadSession();
+    goToTab('dashboard');
+    showToast(sent ? 'Cadastro e comprovante enviados para a curadoria.' : 'Conta criada. Envie o comprovante em Meu painel para concluir.');
   }catch(e){ box.innerHTML = fmtErr(e); }
+  finally{ button.disabled = false; }
 }
 
 /* ---------- categorias e tempo de preparo (o catálogo e os filtros ficam em js/pages.js) ---------- */
@@ -341,19 +367,47 @@ async function loadDashboard(){
   currentUser.creator = D.creator; ensureChef(D.creator.chefId, currentUser.name, D.creator.raio);
   window.draftRecipes = D.recipes.map(recipe => toFrontRecipe(recipe)); paintDashboard();
 }
+function certificateForm(){
+  return `<section class="profile-card certificate-form">
+    <h3>Comprovante de qualificação</h3>
+    <p class="pc-sub">Envie ou substitua o certificado profissional, diploma ou comprovante do restaurante. PDF, PNG ou JPEG de até 2 MB.</p>
+    ${API.mode() === 'local' ? '<p class="pc-sub">Use um arquivo fictício. Neste modo, ele fica no navegador.</p>' : ''}
+    <div class="field"><label for="chefCertificate">Arquivo do comprovante</label>
+      <input id="chefCertificate" type="file" accept="${Certificates.accept}"></div>
+    <button type="button" class="tiny-btn" onclick="updateCertificate(this)">Enviar comprovante</button>
+    <p class="certificate-status" role="status"></p>
+  </section>`;
+}
+
+async function updateCertificate(button){
+  const form = button.closest('.certificate-form');
+  const status = form.querySelector('[role="status"]');
+  button.disabled = true;
+  status.textContent = 'Enviando comprovante…';
+  try{
+    const file = await readCertificate(form.querySelector('input').files[0]);
+    await sendCertificate(file);
+    if(!form.isConnected) return;
+    await loadDashboard();
+    const refreshed = document.querySelector('.certificate-form [role="status"]');
+    if(refreshed) refreshed.textContent = 'Comprovante enviado para a curadoria.';
+  }catch(e){ status.textContent = e.message; }
+  finally{ button.disabled = false; }
+}
+
 const pill = s => `<span class="status-pill s-${String(s).toLowerCase()}">${esc(s)}</span>`;
 function paintDashboard(){
   const root = document.getElementById('dash-root'); if(!root || !D) return;
   const c = D.creator, name = (chefs[c.chefId] || {}).name || currentUser.name;
   let h = `<h2 class="dash-title">${esc(name)}, painel do criador</h2><p class="dash-sub">${esc(currentUser.email)} ${pill(c.status === 'PENDENTE' ? 'PENDENTE DE VALIDAÇÃO' : c.status)} <small>${API.mode() === 'local' ? 'dados salvos no navegador' : 'dados no banco de dados'}</small></p>`;
   if(c.status !== 'APROVADO'){
-    h += `<div class="alert-box">${c.status === 'PENDENTE' ? 'Seu cadastro está em análise pela curadoria. Publicar receitas e cadastrar kits será liberado após a aprovação.' : 'Seu cadastro foi rejeitado pela curadoria. Crie uma nova conta com a documentação correta.'}</div>
+    h += `<div class="alert-box">${c.status === 'PENDENTE' ? 'Seu cadastro está em análise pela curadoria. Publicar receitas e cadastrar kits será liberado após a aprovação.' : 'Seu cadastro foi rejeitado pela curadoria. Você pode enviar um novo comprovante pelo painel.'}</div>
       <div class="rev-cards"><div class="rev-card"><small>documento enviado</small><b style="font-size:15px">${esc(c.doc)}</b></div><div class="rev-card"><small>termo sanitário</small><b style="font-size:15px">${c.termo ? 'Aceito' : 'Pendente'}</b></div><div class="rev-card"><small>raio de entrega</small><b>${c.raio} km</b></div></div>`;
-    root.innerHTML = h; return;
+    root.innerHTML = h + certificateForm(); return;
   }
   const tabs = [['visao', 'Visão geral'], ['rec', 'Receitas'], ['ped', 'Pedidos de kit'], ['com', 'Comunidade'], ['ent', 'Entrega']];
   h += `<div class="tabs-bar">${tabs.map(t => `<span class="${dashTab === t[0] ? 'on' : ''}" onclick="dashTab='${t[0]}';paintDashboard()">${t[1]}</span>`).join('')}</div>` + dashTabHtml();
-  root.innerHTML = h;
+  root.innerHTML = h + (dashTab === 'visao' ? certificateForm() : '');
 }
 function dashTabHtml(){
   const c = D.creator, base = recipes.filter(r => r.chef === c.chefId && !r.custom), tx = D.tx, rev = tx.reduce((a, t) => a + t.valor, 0);
@@ -487,15 +541,51 @@ async function loadAdmin(){
   try{ adminData = await API.get('/admin/overview'); }catch(e){ root.innerHTML = fmtErr(e); return; }
   paintAdmin();
 }
+let certificateUrl = null;
+function clearCertificatePreview(){
+  if(certificateUrl) URL.revokeObjectURL(certificateUrl);
+  certificateUrl = null;
+}
+async function viewCertificate(button, id){
+  const status = button.parentElement.querySelector('[role="status"]');
+  button.disabled = true;
+  status.textContent = 'Carregando comprovante…';
+  try{
+    const { document:file } = await API.get('/admin/creators/' + id + '/document');
+    if(!button.isConnected || currentUser?.kind !== 'admin') return;
+    const bytes = Uint8Array.from(atob(file.content), value => value.charCodeAt(0));
+    const dialog = document.getElementById('certificateDialog');
+    clearCertificatePreview();
+    certificateUrl = URL.createObjectURL(new Blob([bytes], { type:file.mime }));
+    dialog.querySelector('a').href = certificateUrl;
+    dialog.querySelector('.certificate-filename').textContent = file.name;
+    dialog.showModal();
+    status.textContent = '';
+  }catch(e){ status.textContent = e.message; }
+  finally{ button.disabled = false; }
+}
+function adminCertificateCell(creator){
+  return `<td class="certificate-cell"><span>${esc(creator.doc || 'Sem comprovante')}</span>
+    ${creator.hasDocument ? `<button class="link-inline" type="button" onclick="viewCertificate(this,${creator.id})">Ver certificado</button><small role="status"></small>`
+      : creator.doc ? '<small>Só o nome foi registrado. Solicite o reenvio.</small>' : ''}
+    </td>`;
+}
 function paintAdmin(){
   const root = document.getElementById('admin-root'); if(!root || !adminData) return;
+  clearCertificatePreview();
   const A = adminData, pend = A.creators.filter(c => c.status === 'PENDENTE').length, tabs = [['cur', 'Curadoria'], ['usr', 'Usuários'], ['tx', 'Transações']];
   let b = '';
-  if(adminTab === 'cur') b = `<div class="table-scroll"><table class="data-table"><tr><th>Criador</th><th>Tipo</th><th>Documento</th><th>Termo sanitário</th><th>Status</th><th></th></tr>${A.creators.map(c => `<tr><td>${esc(c.user.name)}<br><small>${esc(c.user.email)}</small></td><td>${esc(c.tipo)}</td><td>${esc(c.doc)}</td><td>${c.termo ? 'Aceito' : 'Não'}</td><td>${pill(c.status)}</td><td class="acts">${c.status === 'PENDENTE' ? `<span class="link-inline" onclick="adminAct(${c.id},'approve')">aprovar</span><span class="link-inline" onclick="adminAct(${c.id},'reject')">rejeitar</span>` : ''}</td></tr>`).join('')}</table></div>`;
+  if(adminTab === 'cur') b = `<div class="table-scroll"><table class="data-table"><tr><th>Criador</th><th>Tipo</th><th>Documento</th><th>Termo sanitário</th><th>Status</th><th>Ações</th></tr>${A.creators.map(c => `<tr><td>${esc(c.user.name)}<br><small>${esc(c.user.email)}</small></td><td>${esc(c.tipo)}</td>${adminCertificateCell(c)}<td>${c.termo ? 'Aceito' : 'Não'}</td><td>${pill(c.status)}</td><td class="acts">${c.status === 'PENDENTE' ? `<span class="link-inline" onclick="adminAct(${c.id},'approve')">aprovar</span><span class="link-inline" onclick="adminAct(${c.id},'reject')">rejeitar</span>` : ''}</td></tr>`).join('')}</table></div>`;
   if(adminTab === 'usr') b = `<div class="table-scroll"><table class="data-table"><tr><th>Nome</th><th>E-mail</th><th>Perfil</th></tr>${A.users.map(u => `<tr><td>${esc(u.name)}</td><td>${esc(u.email)}</td><td>${KIND_LABEL[u.kind]}</td></tr>`).join('')}</table></div>`;
   if(adminTab === 'tx') b = A.tx.length ? `<div class="table-scroll"><table class="data-table"><tr><th>#</th><th>Data</th><th>Tipo</th><th>Valor</th><th>Status</th></tr>${A.tx.map(t => `<tr><td>${t.id}</td><td>${t.date}</td><td>${t.type}</td><td>${money(t.valor)}</td><td>${pill(t.status)} (${t.http})</td></tr>`).join('')}</table></div>` : '<p class="empty-note">Nenhuma transação registrada.</p>';
   root.innerHTML = `<h2 class="dash-title">Administração</h2><div class="rev-cards"><div class="rev-card"><small>criadores pendentes</small><b>${pend}</b></div><div class="rev-card"><small>usuários</small><b>${A.users.length}</b></div><div class="rev-card"><small>transações</small><b>${A.tx.length}</b></div></div>
-    <div class="tabs-bar">${tabs.map(t => `<span class="${adminTab === t[0] ? 'on' : ''}" onclick="adminTab='${t[0]}';paintAdmin()">${t[1]}</span>`).join('')}</div>${b}`;
+    <div class="tabs-bar">${tabs.map(t => `<span class="${adminTab === t[0] ? 'on' : ''}" onclick="adminTab='${t[0]}';paintAdmin()">${t[1]}</span>`).join('')}</div>${b}
+    <dialog id="certificateDialog" class="certificate-dialog" aria-labelledby="certificateTitle" onclose="clearCertificatePreview()">
+      <h2 id="certificateTitle">Comprovante da curadoria</h2>
+      <p class="certificate-filename"></p>
+      <div class="modal-actions"><form method="dialog"><button class="cancel">Fechar</button></form>
+        <a class="tiny-btn" target="_blank" rel="noopener">Abrir em nova aba</a></div>
+    </dialog>`;
 }
 async function adminAct(id, acao){
   try{ await API.post('/admin/creators/' + id + '/' + acao); adminData = await API.get('/admin/overview'); showToast(acao === 'approve' ? 'Criador aprovado.' : 'Cadastro rejeitado.'); paintAdmin(); }

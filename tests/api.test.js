@@ -3,7 +3,7 @@ const fs = require('fs'), assert = require('assert');
 const store = {}; const localStorage = { getItem:k => (k in store ? store[k] : null), setItem:(k, v) => { store[k] = String(v); }, removeItem:k => { delete store[k]; } };
 /* Modo local (padrão): node tests/api.test.js | Modo servidor/banco: API_URL=http://localhost:3000/api node tests/api.test.js */
 const GEO = require('../js/geo.js'), URL_API = process.env.API_URL || null;
-const API = new Function('localStorage', 'crypto', 'GEO', 'Checkout', 'LinksVideo', 'Community', 'window', fs.readFileSync(__dirname + '/../js/api.js', 'utf8') + ';return API;')(localStorage, require('crypto').webcrypto, GEO, require('../js/checkout.js'), require('../js/video.js'), require('../js/community.js'), { GM_API_BASE: URL_API });
+const API = new Function('localStorage', 'crypto', 'GEO', 'Checkout', 'LinksVideo', 'Community', 'Certificates', 'window', fs.readFileSync(__dirname + '/../js/api.js', 'utf8') + ';return API;')(localStorage, require('crypto').webcrypto, GEO, require('../js/checkout.js'), require('../js/video.js'), require('../js/community.js'), require('../js/certificates.js'), { GM_API_BASE: URL_API });
 console.log('Modo de teste: ' + (URL_API ? 'servidor com banco de dados (' + URL_API + ')' : 'local (localStorage)'));
 let ok = 0, bad = 0, CH = '';
 async function t(nome, fn){ try{ await fn(); ok++; console.log('PASS  ' + nome); }catch(e){ bad++; console.log('FAIL  ' + nome + ' -> ' + e.message); } }
@@ -31,6 +31,26 @@ const RUN = Date.now(); const em = n => n + RUN + '@x.com';
   });
   await t('RN01 apenas admin acessa a curadoria (403 para criador)', async () => { await err(API.get('/admin/overview'), 403); });
   let novoId;
+  await t('Certificados: arquivo privado, reenvio e curadoria', async () => {
+    const content = Buffer.from('%PDF-1.4\n% Arquivo fictício').toString('base64');
+    await login(em('novo'), '123456');
+    await err(API.post('/creator/document', { name:'arquivo.html', content:Buffer.from('<html>').toString('base64') }), 422, 'PDF');
+    await API.post('/creator/document', { name:'diploma-ficticio.pdf', content });
+    const { creator } = await API.get('/dashboard');
+    const endpoint = '/admin/creators/' + creator.id + '/document';
+    await err(API.get(endpoint), 403);
+    await API.post('/auth/logout');
+    await err(API.get(endpoint), 401);
+    await login('admin@gastromatch.com', 'admin123');
+    const row = (await API.get('/admin/overview')).creators.find(c => c.id === creator.id);
+    assert.strictEqual(row.hasDocument, true);
+    assert.ok(!JSON.stringify(row).includes(content));
+    assert.deepStrictEqual((await API.get(endpoint)).document, { name:'diploma-ficticio.pdf', mime:'application/pdf', content });
+    await API.post('/admin/creators/' + creator.id + '/reject');
+    await login(em('novo'), '123456');
+    await API.post('/creator/document', { name:'diploma-reenviado.pdf', content });
+    assert.strictEqual((await API.get('/dashboard')).creator.status, 'PENDENTE');
+  });
   await t('RN01 admin aprova o criador pendente', async () => {
     await login('admin@gastromatch.com', 'admin123');
     const o = await API.get('/admin/overview'); const c = o.creators.find(x => x.user.email === em('novo')); novoId = c.id;
