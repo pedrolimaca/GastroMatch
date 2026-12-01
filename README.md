@@ -1,42 +1,70 @@
 # GastroMatch
 
-O GastroMatch conecta cozinheiros amadores a chefs e restaurantes por meio de receitas, videoaulas, kits de ingredientes e uma comunidade. Esta versão acadêmica demonstra o fluxo completo de navegação, curadoria, publicação e compras simuladas.
+O GastroMatch é um protótipo acadêmico que conecta cozinheiros amadores a chefs e restaurantes. A plataforma reúne receitas, videoaulas, kits de ingredientes e uma comunidade para avaliações e dúvidas. O projeto foi desenvolvido para o Projeto Integrador de Análise e Desenvolvimento de Sistemas do SENAI.
 
-## Executar
+[Abrir o site](https://gastro-match.vercel.app/) · [Experimentar a demonstração](https://gastro-match.vercel.app/?demo=1#recipes) · **[Manual ilustrado da aplicação](docs/sprint-3/MANUAL-APLICACAO.md)** · [Entregáveis da Sprint 3](docs/sprint-3/README.md)
 
-Com Node.js 22.5 ou posterior, na raiz do repositório:
+![Catálogo do GastroMatch com busca, filtros e receitas de demonstração](docs/sprint-3/imagens-manual/14-catalogo.webp)
+
+## O que cada perfil pode fazer
+
+| Perfil | Recursos |
+|---|---|
+| Cozinheiro amador | Buscar por prato, chef ou ingrediente, combinar filtros, favoritar, simular compra avulsa ou assinatura, assistir à aula liberada, usar o modo cozinha, baixar a ficha em PDF, pedir kit e acompanhar o histórico. |
+| Chef ou restaurante | Cadastrar o perfil, enviar ou reenviar comprovante para curadoria, publicar ou salvar rascunhos, adicionar videoaula e kit, configurar o raio, acompanhar pedidos e responder dúvidas. |
+| Administrador | Revisar cadastros pendentes e comprovantes disponíveis, aprovar ou rejeitar criadores e consultar usuários e transações. |
+
+**Pagamento e entrega são simulados.** O Pix de demonstração aprova imediatamente. O cartão permite testar aprovação e recusa sem preencher dados bancários. O cupom `GASTRO10` aplica 10%. O preço registrado vem do catálogo na camada de dados. Fora do raio, o cozinheiro pode escolher retirada.
+
+### Primeiro teste
+
+1. Abra o [Quintal do Vale](https://gastro-match.vercel.app/?demo=1#chef/quintal-do-vale), restaurante fictício de Taubaté com três receitas. Use o atalho **Cozinheira** no login da demonstração ou crie uma conta de teste.
+2. Abra uma receita, clique no preço e simule **Cartão → Recusar cartão**. Depois aprove usando **Pix**, para conferir a liberação.
+3. Abra [Restaurantes](https://gastro-match.vercel.app/?demo=1#nearby) e consulte o CEP de exemplo **12020-050**. Confira a distância em linha reta e a indicação de raio.
+4. Para testar como criador, saia e use **Restaurante Quintal do Vale** no login de demonstração. Abra **Meu painel → Receitas**. O [manual ilustrado](docs/sprint-3/MANUAL-APLICACAO.md) detalha publicação, kit e curadoria.
+
+## Instalação e execução
+
+Requisitos para executar o servidor local ou os testes: **Git** e **Node.js 22.5 ou posterior**. A aplicação usa o SQLite integrado ao Node e dispensa a instalação de dependências para a execução padrão.
 
 ```bash
+git clone https://github.com/pedrolimaca/GastroMatch.git
+cd GastroMatch
 npm start
 ```
 
-Abra <http://localhost:3000/>. O Node serve a interface e a API. O SQLite é criado em `server/gastromatch.db` e as contas de demonstração aparecem na tela de login. Para avaliar sem alterar um banco existente, configure `DB_FILE` com um caminho novo. O [manual](docs/sprint-3/MANUAL.md) cobre variáveis, configuração de nuvem e roteiro da Mostra.
+Abra **http://localhost:3000**. O servidor serve a interface e a API e inicializa `server/gastromatch.db`. Use **Criar conta** ou os atalhos de teste da tela de login. O endereço **http://localhost:3000/api/health** confirma se o servidor e a API estão respondendo.
 
-A interface pode rodar como site estático na Vercel, com Supabase Auth e PostgreSQL quando configurados. O servidor Node, quando disponível na mesma origem ou explicitamente configurado, tem prioridade. Na ausência de ambos, a interface inicia em modo de demonstração individual no navegador.
+| Variável do servidor | Uso |
+|---|---|
+| `PORT` | Porta HTTP. Padrão `3000`. |
+| `DB_FILE` | Caminho do SQLite. Use um caminho novo para começar com uma base de teste independente. |
+| `JWT_SECRET` | Segredo para assinatura da sessão do Node. Quando ausente, o servidor usa um valor aleatório a cada reinício. |
 
-## O que experimentar
+Veja comandos para usar um banco descartável no **PowerShell, Linux ou macOS** e instruções de implantação no [manual técnico](docs/sprint-3/MANUAL.md).
 
-- **Cozinheiro.** Busca por receita, chef ou ingrediente, filtros combináveis, compra avulsa, assinatura simulada, ficha PDF, modo cozinha, pedido de kit, avaliação e perfil.
-- **Criador.** Solicitação de cadastro, painel de aprovação, edição de receitas e rascunhos, preço de kit, pedidos e respostas.
-- **Administrador.** Curadoria de criadores, consulta à base de usuários e transações de demonstração.
+## Arquitetura e dados
 
-No pagamento de demonstração, o Pix é aprovado imediatamente e o cartão oferece cenários de aprovação e recusa. O cupom `GASTRO10` aplica 10%. O preço registrado é calculado pela camada de dados. A distância em linha reta usa a origem consultada por endereço ou GPS. [Como funciona a localização](docs/sprint-3/LOCALIZACAO.md)
+A interface usa **HTML, CSS e JavaScript**. O roteamento e as telas chamam uma camada de dados comum, que escolhe o ambiente disponível.
 
-[Experimente o restaurante e as compras de demonstração](docs/sprint-3/JORNADA-DEMONSTRACAO.md).
+| Modo | Quando usar | Onde persistem os dados |
+|---|---|---|
+| Vercel + Supabase | Site estático conectado a um banco configurado | Supabase Auth e PostgreSQL. A aplicação usa funções RPC para aplicar regras e controlar acesso. |
+| Node + SQLite | Desenvolvimento, apresentação e avaliação do fluxo completo | Arquivo SQLite servido pela API Node. Perfis de teste podem interagir na mesma base. |
+| Demonstração no navegador | Experimentar sem configurar servidor | Armazenamento separado no navegador. A opção `?demo=1` força esse modo. Use dados fictícios. |
 
-## Código e dados
+O servidor Node da mesma origem tem prioridade fora de `?demo=1`. Se o ambiente configurado estiver indisponível, o aplicativo pode usar armazenamento local. Os dados desse modo ficam no navegador e não são transferidos automaticamente para a nuvem.
 
 | Caminho | Responsabilidade |
 |---|---|
-| `index.html`, `css/`, `assets/` | Estrutura, estilos responsivos e imagens-base com créditos |
-| `js/script.js`, `js/features.js`, `js/pages.js` | Navegação, catálogo, autenticação, checkout e painéis |
-| `js/video.js` | Validação de endereço e formatos de reprodução de videoaulas |
-| `js/checkout.js`, `js/geo.js` | Preços-base, validações e simulação de distância compartilhadas pelo Node e pela demonstração local |
-| `js/api.js`, `js/supabase.js`, `js/config.js` | Escolha da fonte de dados, cliente REST e adaptador da nuvem |
-| `server/index.js`, `server/schema.sql` | API Node e esquema SQLite |
-| `server/supabase.sql` | Esquema PostgreSQL, RLS, catálogo comercial de demonstração e funções RPC |
-| `tests/` | Testes de negócio, integração e interface |
-| `docs/` | Requisitos, diagramas, documentação e evidências |
+| `index.html`, `css/`, `assets/` | Estrutura das páginas, estilos, imagens e mídia de demonstração. |
+| `js/script.js`, `js/features.js`, `js/pages.js` | Catálogo, formulários, pagamento, painéis e perfil. |
+| `js/api.js`, `js/supabase.js`, `js/config.js` | Seleção do modo de dados, API local e adaptador do Supabase. |
+| `js/video.js`, `js/certificates.js`, `js/checkout.js`, `js/geo.js` | Validação de videoaula e comprovante, regras do checkout e distância por origem. |
+| `server/index.js`, `server/schema.sql`, `server/supabase.sql` | API Node, SQLite e esquema PostgreSQL com funções de acesso. |
+| `tests/`, `docs/` | Testes e documentação do projeto. |
+
+Para configurar a nuvem, aplique `server/supabase.sql` pelo SQL Editor do projeto Supabase de homologação e use somente as credenciais públicas adequadas em `js/config.js`. Valide as contas e permissões antes de atualizar o projeto publicado. A curadoria de arquivos e a validação de entrega por endereço dependem da versão atual do SQL no banco hospedado. [Roteiro de homologação](docs/sprint-3/HOMOLOGACAO.md)
 
 ## Testes
 
@@ -44,12 +72,17 @@ No pagamento de demonstração, o Pix é aprovado imediatamente e o cartão ofer
 npm test
 ```
 
-A suíte padrão exercita as regras na demonstração local e o adaptador Supabase simulado. A suíte de negócio também roda contra SQLite. O [relatório de testes](docs/TESTES.md) cobre os comandos, os cenários de Chromium e PostgreSQL isolado e o que permanece para homologar na nuvem.
+A suíte padrão cobre regras de negócio na demonstração local e chamadas do adaptador Supabase com respostas simuladas. A suíte de negócio também pode rodar contra o servidor SQLite usando `API_URL`. Os testes adicionais exercitam Chromium e PostgreSQL isolado. [Comandos, cobertura e evidências](docs/TESTES.md)
 
-## Sprint 3
+## Documentação da Sprint 3
 
-Veja a [conferência da ERS 3.0](docs/sprint-3/CONFERENCIA-ERS.md) e o [índice de todos os entregáveis](docs/sprint-3/README.md), a [ERS final](docs/ERS.md), a [API](docs/API.md), os [diagramas](docs/diagramas/README.md), o [backlog](docs/BACKLOG.md) e as [limitações](docs/sprint-3/LIMITACOES.md).
+| Material | Onde consultar |
+|---|---|
+| Manual de uso com capturas | [Cozinheiro, chef e curadoria](docs/sprint-3/MANUAL-APLICACAO.md) |
+| Instalação e implantação | [Manual técnico](docs/sprint-3/MANUAL.md) |
+| Requisitos, arquitetura e dados | [ERS](docs/ERS.md) · [Conferência da ERS](docs/sprint-3/CONFERENCIA-ERS.md) · [Diagramas e DER](docs/diagramas/README.md) |
+| API e testes | [Contrato da API](docs/API.md) · [Relatório de testes](docs/TESTES.md) |
+| Escopo e evolução | [Backlog](docs/BACKLOG.md) · [Limitações](docs/sprint-3/LIMITACOES.md) · [Matriz de rastreabilidade](docs/sprint-3/MATRIZ.md) |
+| Mostra e participação | [Slides editáveis](docs/sprint-3/GastroMatch-Mostra.pptx) · [Roteiro](docs/sprint-3/ROTEIRO-MOSTRA.md) · [Participação individual](docs/sprint-3/PARTICIPACAO.md) |
 
-Veja [como publicar uma videoaula](docs/sprint-3/VIDEOAULAS.md) e [como homologar a migração](docs/sprint-3/HOMOLOGACAO.md).
-
-A versão pública com a revisão de videoaulas está disponível na Vercel. Esta revisão requer aplicação do SQL e publicação do front correspondente para que as mudanças também estejam na nuvem. [GastroMatch na Vercel](https://gastro-match.vercel.app/)
+**Equipe:** Kauan Alejandro da Rosa, Pedro de Lima Cavalcanti e Renan Ramos Capeleti. **Orientação:** Prof. Wesley Fioreze.

@@ -2,14 +2,15 @@
 
 | Entregável | Local |
 |---|---|
-| MVP e código versionado | Branch `sprint-3/fechamento-ers`, execução por `npm start` |
+| MVP e código versionado | Branch `main`, execução por `npm start` |
 | ERS final | [ERS](../ERS.md) e [conferência da versão 3.0](CONFERENCIA-ERS.md) |
 | Diagramas | [Modelagem](../diagramas/README.md) |
 | Banco de dados | [SQLite](../../server/schema.sql) e [PostgreSQL](../../server/supabase.sql) |
 | API | [Contrato](../API.md) |
 | Relatório e evidências de testes | [Relatório](../TESTES.md) e [evidências](evidencias/) |
 | Matriz de rastreabilidade e Unidades Curriculares | [Matriz](MATRIZ.md) |
-| Manual de instalação, implantação e execução | [Manual](MANUAL.md) |
+| Manual de instalação, implantação e execução | [Manual técnico](MANUAL.md) |
+| Manual de uso com capturas | [Cozinheiro, chef e curadoria](MANUAL-APLICACAO.md) |
 | README | [README do repositório](../../README.md) |
 | Backlog | [Concluídos, retirados e futuros](../BACKLOG.md) |
 | Limitações e evolução | [Registro](LIMITACOES.md) |
