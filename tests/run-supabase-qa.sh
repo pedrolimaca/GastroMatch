@@ -1,5 +1,4 @@
 #!/usr/bin/env bash
-# Cria serviços locais descartáveis e executa o adaptador contra Auth e PostgREST reais.
 set -euo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/.."
 

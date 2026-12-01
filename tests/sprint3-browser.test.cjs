@@ -1,4 +1,3 @@
-/* Execute against a fresh, local SQLite server. This test creates and deletes test accounts. */
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const { chromium } = require('playwright');

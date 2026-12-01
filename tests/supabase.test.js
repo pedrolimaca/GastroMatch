@@ -1,6 +1,3 @@
-/* Teste do adaptador js/supabase.js com um Supabase simulado (sem rede).
-   Confere: rotas -> funções gm_*, cabeçalhos, mapeamento de erros (GMxxx -> HTTP),
-   renovação de sessão e o tratamento do cartão. O SQL em si só roda no Supabase. */
 const assert = require('assert');
 const store = {}; global.localStorage = { getItem: k => store[k] ?? null, setItem: (k, v) => { store[k] = String(v); }, removeItem: k => { delete store[k]; } };
 global.window = { GM_SUPABASE: { url: 'https://abc.supabase.co/', key: 'sb_publishable_TESTE' } };
@@ -140,7 +137,7 @@ const rej = async (p, status, frag) => { try{ await p; }catch(e){ assert.strictE
     assert.strictEqual(calls[0].body.refresh_token, 'R9');
     assert.ok(calls.slice(1).every(c => c.headers.Authorization === 'Bearer NOVO'));
     assert.strictEqual(JSON.parse(store['gm-sb-session']).refresh_token, 'R10');
-    calls = []; await SB.request('GET', '/posts');                   // sessão válida: não renova de novo
+    calls = []; await SB.request('GET', '/posts');
     assert.strictEqual(calls.length, 1); assert.strictEqual(calls[0].headers.Authorization, 'Bearer NOVO');
   });
 

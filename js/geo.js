@@ -1,4 +1,3 @@
-/* Coordenadas dos estabelecimentos de demonstração e consulta da origem do cozinheiro. */
 (function(root){
   const COORDS = { torino:[-26.3044,-48.8456], renato:[-26.2890,-48.8290], siam:[-26.3260,-48.8570], bosque:[-26.2780,-48.8700], lume:[-26.3150,-48.8380], recanto:[-26.3400,-48.8100], bufalo:[-26.2950,-48.8820], verde:[-26.3330,-48.8650],
     'cozinha-da-vila':[-26.3162,-48.8337], 'quintal-do-vale':[-23.0365,-45.5748] };

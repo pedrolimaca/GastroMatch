@@ -1,4 +1,3 @@
-/* Validação do comprovante privado para navegador e servidor Node. */
 (function(root){
   const limit = 2 * 1024 * 1024;
   const signatures = [

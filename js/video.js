@@ -1,4 +1,3 @@
-/* Formatos que o player consegue abrir. O link original é mantido para edição. */
 (function(root){
   const youtube = new Set(['youtube.com', 'www.youtube.com', 'm.youtube.com', 'youtu.be', 'www.youtube-nocookie.com']);
   const vimeo = new Set(['vimeo.com', 'www.vimeo.com', 'player.vimeo.com']);

@@ -1,10 +1,3 @@
-/* =====================================================================
-   GastroMatch - servidor com banco de dados (Node 22+, sem dependências externas).
-   Banco: SQLite (arquivo) via node:sqlite. Esquema em server/schema.sql.
-   Uso:  npm start   ->  http://localhost:3000  (front + API em /api)
-   Variáveis: PORT, DB_FILE, JWT_SECRET
-   O contrato das rotas é o mesmo de js/api.js (modo local do front).
-   ===================================================================== */
 const http = require('http'), fs = require('fs'), path = require('path'), crypto = require('crypto');
 const { DatabaseSync } = require('node:sqlite');
 const GEO = require('../js/geo.js');
@@ -37,7 +30,6 @@ try{
   db.exec('COMMIT');
 }catch(e){ db.exec('ROLLBACK'); throw e; }
 
-/* ---------- segurança: senha (scrypt) e token assinado (HMAC) ---------- */
 const hashPass = (p, salt = crypto.randomBytes(16).toString('hex')) => salt + ':' + crypto.scryptSync(p, salt, 32).toString('hex');
 const checkPass = (p, stored) => { const [salt, h] = stored.split(':'); const x = hashPass(p, salt).split(':')[1]; return crypto.timingSafeEqual(Buffer.from(x), Buffer.from(h)); };
 const b64 = s => Buffer.from(s).toString('base64url');
@@ -49,7 +41,6 @@ function verify(token){
   try{ const p = JSON.parse(Buffer.from(body, 'base64url')); return p.exp > Date.now() ? p.id : null; }catch(e){ return null; }
 }
 
-/* ---------- dados iniciais ---------- */
 function seed(){
   if(one('SELECT COUNT(*) n FROM usuario').n) return;
   const u = (n, e, p, k) => Number(run('INSERT INTO usuario (nome,email,senha_hash,perfil) VALUES (?,?,?,?)', n, e, hashPass(p), k).lastInsertRowid);
@@ -65,7 +56,6 @@ function seed(){
 }
 seed();
 
-/* ---------- mapeadores (mesmo formato JSON do modo local) ---------- */
 const fdate = s => new Date(String(s).replace(' ', 'T') + 'Z').toLocaleDateString('pt-BR');
 const mUser = u => ({ id:u.id, name:u.nome, email:u.email, kind:u.perfil });
 const mCreator = c => c && ({ id:c.id, userId:c.id_usuario, chefId:c.chef_id, tipo:c.tipo_perfil, doc:c.documento_path, raio:c.raio_entrega_km, termo:!!c.termo_sanitario_aceito, status:c.status_validacao });
@@ -77,7 +67,6 @@ const mOrder = o => ({ id:o.id, userId:o.id_usuario, buyer:o.buyer, recipeId:o.i
 const POST_SQL = 'SELECT p.*, u.nome nome FROM post_comunidade p JOIN usuario u ON u.id = p.id_usuario';
 const mPost = p => ({ id:p.id, userId:p.id_usuario, name:p.nome, recipeId:p.id_receita, chefId:p.chef_id, caption:p.legenda, stars:p.estrelas, img:p.imagem, reply:p.resposta, replyBy:p.respondido_por, date:fdate(p.criado_em) });
 
-/* ---------- utilidades de rota ---------- */
 const fail = (status, message) => { const e = new Error(message); e.status = status; throw e; };
 const needUser = ctx => ctx.user || fail(401, 'Entre na sua conta para continuar.');
 const creatorOf = u => one('SELECT * FROM criador_conteudo WHERE id_usuario = ?', u.id);
@@ -105,7 +94,6 @@ function saveKit(idReceita, {kit, kitPortions, kitGuide}){
 }
 const ownRecipe = (c, id) => one(RECIPE_SQL + ' WHERE r.id = ? AND r.id_criador = ?', Number(String(id).replace(/^r/, '')), c.id) || fail(404, 'Receita não encontrada.');
 
-/* ---------- rotas ---------- */
 const routes = [];
 const route = (method, p, fn) => routes.push({ method, re: new RegExp('^' + p.replace(/:\w+/g, '([^/]+)') + '$'), fn });
 
@@ -146,7 +134,6 @@ route('GET', '/me', (b, p, ctx) => {
     tx: all('SELECT * FROM transacao_financeira WHERE id_usuario = ?', u.id).map(mTx) };
 });
 
-/* perfil: o próprio usuário altera nome e senha */
 route('PATCH', '/me', (b, p, ctx) => {
   const u = needUser(ctx), name = String(b.name || '').trim();
   if(name.length < 3) fail(422, 'Informe o nome completo (mínimo 3 letras).');
@@ -162,8 +149,6 @@ route('POST', '/me/password', (b, p, ctx) => {
   return {};
 });
 
-/* privacidade: o usuário exclui a própria conta e todos os dados dela.
-   criador_conteudo, receita e kit saem em cascata; o resto é apagado na ordem das chaves. */
 route('POST', '/me/delete', (b, p, ctx) => {
   const u = needUser(ctx);
   if(u.perfil === 'admin') fail(403, 'A conta de administrador não pode ser excluída pelo site.');
@@ -333,7 +318,6 @@ route('POST', '/admin/creators/:id/:acao', (b, p, ctx) => {
   return { creator: mCreator(one('SELECT * FROM criador_conteudo WHERE id = ?', c.id)) };
 });
 
-/* ---------- servidor HTTP ---------- */
 const MIME = { '.html':'text/html; charset=utf-8', '.css':'text/css; charset=utf-8', '.js':'text/javascript; charset=utf-8', '.json':'application/json', '.png':'image/png', '.webp':'image/webp', '.txt':'text/plain; charset=utf-8', '.jpg':'image/jpeg', '.svg':'image/svg+xml', '.mp4':'video/mp4', '.webm':'video/webm', '.md':'text/plain; charset=utf-8' };
 const send = (res, status, body, headers = {}) => { res.writeHead(status, { 'Access-Control-Allow-Origin':'*', 'Access-Control-Allow-Headers':'Content-Type, Authorization', 'Access-Control-Allow-Methods':'GET,POST,PATCH,DELETE,OPTIONS', ...headers }); res.end(body); };
 const readBody = req => new Promise((ok, no) => { let s = 0; const c = []; req.on('data', d => { s += d.length; if(s > 8e6){ no(Object.assign(new Error('Requisição muito grande.'), { status:413 })); req.destroy(); } else c.push(d); }); req.on('end', () => ok(Buffer.concat(c).toString())); req.on('error', no); });

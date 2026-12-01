@@ -1,4 +1,3 @@
-/* Regras compartilhadas pelo modo de demonstração e pelo servidor Node. */
 (function(root){
   const catalog = Object.fromEntries([
     ['risoto-funghi', 'Risoto de Funghi Porcini', 'torino', 34.90, 46.00],
