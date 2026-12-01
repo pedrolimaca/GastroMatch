@@ -4,8 +4,6 @@ O GastroMatch é um protótipo acadêmico que conecta cozinheiros amadores a che
 
 [Abrir o site](https://gastro-match.vercel.app/) · [Experimentar a demonstração](https://gastro-match.vercel.app/?demo=1#recipes) · **[Manual ilustrado da aplicação](docs/sprint-3/MANUAL-APLICACAO.md)** · [Entregáveis da Sprint 3](docs/sprint-3/README.md)
 
-![Catálogo do GastroMatch com busca, filtros e receitas de demonstração](docs/sprint-3/imagens-manual/14-catalogo.webp)
-
 ## O que cada perfil pode fazer
 
 | Perfil | Recursos |
