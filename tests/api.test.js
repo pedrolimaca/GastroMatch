@@ -206,6 +206,14 @@ const RUN = Date.now(); const em = n => n + RUN + '@x.com';
     assert(!(await API.get('/me')).subs.includes(ch), 'assinatura ao criador excluído ainda existe');
     assert.strictEqual((await API.get('/posts')).posts.find(p => p.id === post.id).reply, '', 'resposta do criador excluído ainda existe');
   });
+  await t('Segurança: cadastro público não concede perfil administrativo', async () => {
+    const { user } = await API.post('/auth/register', {
+      name:'Pessoa Teste de Acesso', email:em('acesso'), password:'senha-teste', kind:'admin',
+    });
+    assert.strictEqual(user.kind, 'amador');
+    assert.strictEqual((await API.get('/me')).user.kind, 'amador');
+    await err(API.get('/admin/overview'), 403);
+  });
   await t('Sem login: rotas protegidas retornam 401', async () => { await API.post('/auth/logout'); await err(API.post('/me/delete', { password:'x', confirm:'EXCLUIR' }), 401); await err(API.get('/dashboard'), 401); await err(API.post('/posts', { caption:'x', stars:5 }), 401); await err(API.patch('/me', { name:'Fulano de Tal' }), 401); });
   console.log('\n' + ok + ' testes passaram, ' + bad + ' falharam.'); process.exit(bad ? 1 : 0);
 })();
