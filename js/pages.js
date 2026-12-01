@@ -355,14 +355,15 @@ const infoWrap = body => `<div class="wrap page-top"><div class="info-page">${in
 function renderHelp(){
   const faq = [
     ['Como funciona o GastroMatch?', 'Você escolhe uma receita de um chef ou restaurante verificado, desbloqueia a videoaula e o passo a passo, e pode pedir o kit com os ingredientes porcionados para cozinhar em casa.'],
-    ['Posso comprar só a receita, sem o kit?', 'Sim. Em cada receita há três opções: desbloquear a receita, assinar o catálogo completo do chef por R$ 29/mês ou pedir o kit de ingredientes.'],
+    ['Posso comprar só a receita, sem o kit?', 'Sim. A simulação de compra avulsa libera uma receita. A assinatura simulada libera o catálogo do chef. O kit é um pedido separado e aparece nas receitas que o oferecem.'],
     ['Como sei se o kit chega no meu endereço?', 'Cada chef define um raio de entrega entre 1 e 15 km. No pedido você informa o CEP e, se quiser mais precisão, o número do endereço. O sistema compara a distância em linha reta com o raio. Fora do raio, é possível retirar no estabelecimento.'],
     ['Existe cupom de desconto?', 'Sim, no pagamento você pode informar um cupom válido. Cupons de teste do protótipo: GASTRO10 (10%) e CHEF20 (20%).'],
-    ['Posso baixar o vídeo ou a receita?', 'O vídeo é protegido e não permite download. A ficha da receita em PDF pode ser baixada e traz uma marca d\'água com os seus dados.'],
-    ['Como me torno um chef parceiro?', 'Crie uma conta de Chef ou Restaurante, envie seu diploma ou CNPJ e aceite o termo sanitário. A curadoria analisa o cadastro em até 48 horas.'],
-    ['Quero ver como funciona sem criar conta. Há contas de teste?', 'Sim. Na tela de login há atalhos para uma conta de cozinheiro, de chef aprovado, de chef pendente e de administrador.'],
+    ['Posso baixar o vídeo ou a receita?', 'A ficha em PDF fica disponível após liberar a receita e identifica a conta que a baixou. O provedor da videoaula determina as opções de reprodução e compartilhamento.'],
+    ['Como me torno um chef parceiro?', 'Crie uma conta de Chef ou Restaurante, anexe o comprovante e aceite o termo sanitário. O painel mostra a situação da análise pela administração.'],
+    ['Quero ver como funciona sem criar conta. Há contas de teste?', 'Sim. Abra o ambiente de demonstração e selecione uma das contas de teste na tela de login.'],
   ];
   return infoWrap(`<h1>Central de ajuda</h1><p class="lead">Respostas rápidas para as dúvidas mais comuns sobre receitas, kits e pagamentos.</p>
+    <p><a class="link-inline" href="https://github.com/pedrolimaca/GastroMatch/blob/main/docs/sprint-3/MANUAL-APLICACAO.md" target="_blank" rel="noopener">Manual ilustrado para cozinheiros, chefs e restaurantes</a></p>
     ${faq.map(f => `<div class="faq-item"><b>${f[0]}</b><p>${f[1]}</p></div>`).join('')}
     <div class="note-box">Não encontrou o que procurava? Veja a página de <span class="link-inline" onclick="goToTab('contact')">contato</span>.</div>`);
 }
