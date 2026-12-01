@@ -1,7 +1,5 @@
-/* Testes automatizados do fluxo de negócio (Sprint 1 e 2). Execute: node tests/api.test.js */
 const fs = require('fs'), assert = require('assert');
 const store = {}; const localStorage = { getItem:k => (k in store ? store[k] : null), setItem:(k, v) => { store[k] = String(v); }, removeItem:k => { delete store[k]; } };
-/* Modo local (padrão): node tests/api.test.js | Modo servidor/banco: API_URL=http://localhost:3000/api node tests/api.test.js */
 const GEO = require('../js/geo.js'), URL_API = process.env.API_URL || null;
 const API = new Function('localStorage', 'crypto', 'GEO', 'Checkout', 'LinksVideo', 'Community', 'Certificates', 'window', fs.readFileSync(__dirname + '/../js/api.js', 'utf8') + ';return API;')(localStorage, require('crypto').webcrypto, GEO, require('../js/checkout.js'), require('../js/video.js'), require('../js/community.js'), require('../js/certificates.js'), { GM_API_BASE: URL_API });
 console.log('Modo de teste: ' + (URL_API ? 'servidor com banco de dados (' + URL_API + ')' : 'local (localStorage)'));
@@ -183,7 +181,7 @@ const RUN = Date.now(); const em = n => n + RUN + '@x.com';
     assert.strictEqual((await API.get('/me')).user, null);
     await err(login(email, '123456'), 401, 'incorretos');
     assert.strictEqual((await API.get('/posts')).posts.filter(p => p.name === 'Pessoa Teste').length, 0);
-    await API.post('/auth/register', dados);                     // o e-mail fica livre e a conta nova nasce vazia
+    await API.post('/auth/register', dados);
     const me = await API.get('/me'); assert.strictEqual(me.access.length, 0); assert.strictEqual(me.tx.length, 0); assert.strictEqual(me.orders.length, 0);
   });
   await t('Privacidade: criador que exclui a conta leva receitas, assinaturas e respostas; administrador não exclui a própria', async () => {

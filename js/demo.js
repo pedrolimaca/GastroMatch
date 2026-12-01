@@ -1,4 +1,3 @@
-/* Restaurante e cardápio ilustrativos de Taubaté, disponíveis no modo de teste. */
 (function(root){
   const restaurant = {
     name:'Quintal do Vale', email:'restaurante@exemplo.test', password:'DemoVale123',

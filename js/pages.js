@@ -1,14 +1,3 @@
-/* =====================================================================
-   pages.js - telas novas: catálogo de receitas (categorias, busca e
-   filtros), perfil do usuário (cozinheiro, criador e administrador) e
-   páginas de informação (ajuda, contato, termos e privacidade).
-   Carregado ANTES de script.js: só declarações; os dados (recipes, chefs,
-   categories, currentUser...) são usados apenas em tempo de execução.
-   ===================================================================== */
-
-/* ---------------------------------------------------------------------
-   CATÁLOGO DE RECEITAS  (#recipes)
-   --------------------------------------------------------------------- */
 const F = { q:'', cat:'', rest:'', time:'', price:'', sort:'' };
 
 const CAT_INFO = {
@@ -24,7 +13,6 @@ const TIME_OPTIONS  = [['30', 'Até 30 min'], ['60', '30 a 60 min'], ['61', 'Mai
 const PRICE_OPTIONS = [['20', 'Até R$ 20'], ['30', 'R$ 20 a 30'], ['31', 'Acima de R$ 30']];
 const SORT_OPTIONS  = [['', 'Relevância'], ['preco-asc', 'Menor preço'], ['preco-desc', 'Maior preço'], ['tempo', 'Menor tempo'], ['nota', 'Melhor avaliadas']];
 
-/* atalhos da busca da home */
 const SUGGESTIONS = {
   rapido:       { label:'Quero algo rápido',   set:{ time:'30' } },
   especial:     { label:'Jantar especial',     set:{ cat:'alta' } },
@@ -42,7 +30,6 @@ function recipeSearchText(r){
 }
 function matchesPrice(r, v){ return !v || (v === '20' ? r.price <= 20 : v === '30' ? r.price > 20 && r.price <= 30 : r.price > 30); }
 function matchesTime(r, v){ const m = minutesOf(r); return !v || (v === '30' ? m <= 30 : v === '60' ? m > 30 && m <= 60 : m > 60); }
-/* skip: ignora um filtro (usado para contar quantas receitas há em cada categoria) */
 function recipeMatches(r, skip){
   const words = norm(F.q).split(/\s+/).filter(Boolean);
   if(words.length){ const txt = recipeSearchText(r); if(!words.every(w => txt.includes(w))) return false; }
@@ -105,7 +92,6 @@ function catalogResultsHtml(list){
 function resultBarHtml(n){
   return `<div class="result-bar"><span><b>${n}</b> receita${n === 1 ? '' : 's'} encontrada${n === 1 ? '' : 's'}${F.cat ? ' em ' + esc(catLabel(F.cat)) : ''}${F.q ? ' para "' + esc(F.q) + '"' : ''}</span>${hasFilters() ? '<span class="link-inline" role="button" tabindex="0" onclick="clearFilters()" onkeydown="if(event.key===\'Enter\')clearFilters()">Limpar filtros</span>' : ''}</div>`;
 }
-/* repinta tudo menos o campo de busca (para não perder o foco ao digitar) */
 function paintCatalog(){
   const set = (id, html) => { const el = document.getElementById(id); if(el) el.innerHTML = html; };
   const list = filteredRecipes();
@@ -139,7 +125,6 @@ function setFilter(k, v){ F[k] = F[k] === v ? '' : v; paintCatalog(); }
 function setSort(v){ F.sort = v; paintCatalog(); }
 function clearFilters(){ Object.assign(F, { q:'', cat:'', rest:'', time:'', price:'', sort:'' }); const i = document.getElementById('catalogSearch'); if(i) i.value = ''; paintCatalog(); }
 
-/* entradas vindas de outras telas */
 function openCategory(key){ Object.assign(F, { q:'', cat:key || '', rest:'', time:'', price:'', sort:'' }); goToTab('recipes'); }
 function openRecipes(q){ Object.assign(F, { q:q || '', cat:'', rest:'', time:'', price:'', sort:'' }); goToTab('recipes'); }
 function submitHomeSearch(ev){
@@ -156,9 +141,6 @@ function applySuggestion(key){
 }
 function goAccount(){ if(currentUser) goToTab('profile'); else { pendingAfterLogin = () => goToTab('profile'); goToTab('login'); } }
 
-/* ---------------------------------------------------------------------
-   PERFIL  (#profile) - cozinheiro, criador e administrador
-   --------------------------------------------------------------------- */
 const STATUS_LABEL = { APROVADO:'Aprovado', PENDENTE:'Pendente de validação', REJEITADO:'Rejeitado' };
 const TIPO_LABEL = { chef:'Chef', restaurante:'Restaurante' };
 const statusPill = (txt, cls) => `<span class="status-pill s-${esc(String(cls || txt).toLowerCase())}">${esc(txt)}</span>`;
@@ -210,7 +192,6 @@ function renderProfile(){
   return `<div class="wrap page-top"><div class="profile-layout">${aside}<div>${dados}${profileRoleHtml()}${senha}${prefs}${dangerZoneHtml()}</div></div></div>`;
 }
 
-/* exclusão da conta e de todos os dados (recurso de privacidade) */
 function dangerZoneHtml(){
   const k = currentUser.kind;
   if(k === 'admin') return `<section class="profile-card"><h2>Excluir conta</h2><p class="pc-sub" style="margin:0">A conta de administrador não pode ser excluída pelo site, para a plataforma não ficar sem administrador.</p></section>`;
@@ -253,7 +234,6 @@ function profileRoleHtml(){
       <div class="form-actions" style="margin-top:20px"><button class="save-btn" onclick="goToTab('dashboard')">Abrir painel do criador</button>${c.status === 'APROVADO' ? '<button class="tiny-btn alt" onclick="goToTab(\'new-recipe\')">Publicar nova receita</button>' : ''}</div>
     </section>`;
   }
-  /* cozinheiro amador */
   const myRecipes = [...unlockedRecipes].map(id => recipes.find(r => r.id === id)).filter(Boolean);
   const subs = [...subscribedChefs].filter(id => chefs[id]);
   const orders = (u.orders || []).slice().reverse();
@@ -285,7 +265,6 @@ function profileRoleHtml(){
     </section>`;
 }
 
-/* carrega os números do administrador depois que a tela aparece */
 async function profileAfterRender(){
   if(!currentUser || currentUser.kind !== 'admin') return;
   const box = document.getElementById('profileAdmin'); if(!box) return;
@@ -341,14 +320,11 @@ async function deleteAccount(){
   try{
     await API.post('/me/delete', { password: pass, confirm: conf });
     favorites.clear();
-    await logout();                       /* limpa a sessão e o estado da tela e volta para a home */
+    await logout();
     showToast('Sua conta e todos os seus dados foram excluídos.');
   }catch(e){ setMsg('delMsg', e.message || 'Não foi possível excluir a conta.'); btn.disabled = false; }
 }
 
-/* ---------------------------------------------------------------------
-   PÁGINAS DE INFORMAÇÃO
-   --------------------------------------------------------------------- */
 const infoBack = '<button class="back-link" onclick="goBack()"><svg class="icon" style="width:14px;height:14px" viewBox="0 0 24 24"><line x1="19" y1="12" x2="5" y2="12"/><polyline points="12 19 5 12 12 5"/></svg> voltar</button>';
 const infoWrap = body => `<div class="wrap page-top"><div class="info-page">${infoBack}${body}</div></div>`;
 
@@ -404,5 +380,4 @@ function renderPrivacy(){
     <p>No <a href="#profile">perfil</a> você pode consultar sua atividade, atualizar nome e senha e, em contas elegíveis, solicitar a exclusão da conta. No modo demonstração, também é possível limpar os dados do site pelas configurações do navegador. Evite postar dados pessoais em issues públicas do projeto.</p>`);
 }
 
-/* ganchos executados depois que uma tela é desenhada */
 const pageAfter = { profile: profileAfterRender };

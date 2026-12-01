@@ -1,8 +1,3 @@
-/* =====================================================================
-   features.js - telas e fluxos integrados à API (js/api.js).
-   Carregado ANTES de script.js: aqui só há declarações; tudo usa os dados
-   de script.js (recipes, chefs, currentUser...) apenas em tempo de execução.
-   ===================================================================== */
 const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;' }[c]));
 const fmtErr = e => '<div class="field-error">' + esc(e.message || 'Erro inesperado.') + '</div>';
 const EMAIL_RE = /^\S+@\S+\.\S+$/;
@@ -10,7 +5,6 @@ const KIND_LABEL = { amador:'Cozinheiro', criador:'Criador', admin:'Administrado
 let D = null, dashTab = 'visao', editingId = null, nrImg = '', adminData = null, adminTab = 'cur', payCtx = null, payMetodo = 'pix', payCupom = '', payCardScenario = 'approved';
 window.draftRecipes = [];
 
-/* ---------- sessão e catálogo ---------- */
 async function loadSession(){
   const me = await API.get('/me');
   currentUser = me.user ? { ...me.user, creator: me.creator, orders: me.orders || [], tx: me.tx || [] } : null;
@@ -54,7 +48,6 @@ async function bootstrap(){
 const ownsRecipe = r => !!currentUser && (currentUser.kind === 'admin' || (currentUser.creator && currentUser.creator.chefId === r.chef));
 const landingFor = k => k === 'admin' ? 'admin' : k === 'criador' ? 'dashboard' : 'home';
 
-/* ---------- topo: usuário logado ---------- */
 function renderAuthArea(){
   const area = document.getElementById('authArea'), dr = document.getElementById('drawerAuthArea');
   if(currentUser){
@@ -69,7 +62,6 @@ function renderAuthArea(){
 }
 async function logout(){ resetNearby(); kitLocation = null; kitLookup++; try{ await API.post('/auth/logout'); }catch(e){} currentUser = null; unlockedRecipes.clear(); subscribedChefs.clear(); D = null; window.draftRecipes = []; adminData = null; renderAuthArea(); showToast('Você saiu da sua conta.'); goToTab('home'); }
 
-/* ---------- login e cadastro (RF01 / RF05) ---------- */
 function localModeMessage(){
   return API.mode() === 'local'
     ? '<p class="alert-box" role="status">Modo demonstração. Os dados ficam neste navegador. Use uma conta de teste.</p>' : '';
@@ -167,8 +159,6 @@ async function doRegisterCriador(button){
   finally{ button.disabled = false; }
 }
 
-/* ---------- categorias e tempo de preparo (o catálogo e os filtros ficam em js/pages.js) ---------- */
-/* categoria de cada receita do catálogo base (as criadas pelos chefs trazem a própria categoria) */
 const CAT_OF = { 'risoto-funghi':'alta', 'tagliatelle-ragu':'massas', 'cordeiro-porto':'carnes', 'curry-verde':'alta', 'pao-fermentacao':'alta', 'torta-limao':'sobremesas', 'feijoada-completa':'brasileiras', 'hamburguer-artesanal':'carnes', 'bowl-vegetariano':'vegetarianas', 'mousse-chocolate':'sobremesas' };
 const catOf = r => r.cat || CAT_OF[r.id] || 'alta';
 function minutesOf(r){
@@ -178,12 +168,10 @@ function minutesOf(r){
   return h * 60 + m;
 }
 
-/* ---------- modo cozinha (RNF04) ---------- */
 let cookSize = 15;
 function cookFont(d){ cookSize = Math.max(13, Math.min(24, cookSize + d * 2)); const b = document.querySelector('.unlocked-recipe-body'); if(b) b.style.fontSize = cookSize + 'px'; }
 function toggleStep(el){ el.classList.toggle('done'); }
 
-/* ---------- pagamento simulado (RF03 / RN05) ---------- */
 const money = n => 'R$ ' + Number(n).toFixed(2).replace('.', ',');
 let paymentInProgress = false;
 
@@ -335,7 +323,6 @@ function startKitPayment(recipeId){
     body:{ type:'kit', refId:recipeId, chefId:r.chef, entrega: retirada ? 'retirada' : 'entrega', slot, cep, origin, termo:true } });
 }
 
-/* ---------- comunidade (RF06) ---------- */
 async function submitPost(){
   const recipeId = document.getElementById('postRecipeSel').value;
   const caption = document.getElementById('postCaption').value.trim();
@@ -349,7 +336,6 @@ async function submitPost(){
   }catch(e){ error.textContent = e.message; submit.disabled = false; }
 }
 
-/* ---------- painel do criador ---------- */
 function renderDashboard(){
   if(!currentUser) return renderLoginGate('painel do criador');
   if(currentUser.kind === 'admin') return renderAdmin();
@@ -443,7 +429,6 @@ async function saveRaio(){
   catch(e){ document.getElementById('raioMsg').innerHTML = fmtErr(e); }
 }
 
-/* ---------- cadastro e edição de receitas (RF02 / RN01) ---------- */
 function renderNewRecipe(id){
   if(!currentUser || currentUser.kind !== 'criador') return renderLoginGate('publicação de receitas');
   if(!D){
@@ -530,7 +515,6 @@ async function publishRecipe(asDraft){
   finally{ buttons.forEach(button => { button.disabled = false; }); }
 }
 
-/* ---------- administração: curadoria (RN01) ---------- */
 function renderAdmin(){
   if(!currentUser || currentUser.kind !== 'admin') return renderLoginGate('o painel de administração');
   setTimeout(loadAdmin, 0);
@@ -592,7 +576,6 @@ async function adminAct(id, acao){
   catch(e){ showToast(e.message); }
 }
 
-/* ---------- tela da refeição: abas e avaliações ---------- */
 function switchTab(name, el){
   const detail = el.closest('.detail-main');
   detail.querySelectorAll('.tab-panel').forEach(p => { p.hidden = p.dataset.p !== name; });
@@ -617,7 +600,6 @@ function reviewsHtml(r){
     + `<div class="testi-card"><span class="stars">${STARS5}</span><p>"${r.testi.quote}"</p><span class="who">${r.testi.name}, fez esta receita</span></div>`;
 }
 
-/* ---------- proximidade: origem escolhida pelo cozinheiro ---------- */
 const N = { origin:null, cep:'', number:'', message:'', request:0 };
 function nearbyList(){
   const demo = Demo.restaurant;

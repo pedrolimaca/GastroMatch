@@ -1,4 +1,3 @@
-/* ---------------- DATA ---------------- */
 const IMG = {
   hero: 'assets/hero.webp',
   mise: 'https://commons.wikimedia.org/wiki/Special:FilePath/Green_curry_ingredients.jpg',
@@ -13,9 +12,6 @@ const IMG = {
   burger: 'https://commons.wikimedia.org/wiki/Special:FilePath/Lamb_Burger_with_Fries_and_Aioli.jpg',
   mousse: 'https://commons.wikimedia.org/wiki/Special:FilePath/Chocolate_Mousse.jpg',
   bowl: 'https://commons.wikimedia.org/wiki/Special:FilePath/BuddhaBowlLot.jpg',
-  /* Vídeo opcional do hero e da aba "Vídeo" das receitas (arquivo .webm ou .mp4).
-     Enquanto estiver vazio, o hero usa a foto e a aba mostra um aviso. Se usar um
-     vídeo, lembre de creditar o autor no rodapé (index.html, id="videoCredit"). */
   heroVideo: '',
 };
 
@@ -118,7 +114,6 @@ const AVATAR_TONES = ['var(--brick)','var(--olive)','var(--yolk)','#6b5b3e'];
 const STARS5 = '★★★★★';
 const favorites = new Set();
 
-/* ---------------- THEME (dark mode) ---------------- */
 let darkMode = false;
 const SUN_ICON = '<svg class="icon" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v2.6M12 18.9v2.6M4.3 4.3l1.8 1.8M17.9 17.9l1.8 1.8M2.5 12h2.6M18.9 12h2.6M4.3 19.7l1.8-1.8M17.9 6.1l1.8-1.8"/></svg>';
 const MOON_ICON = '<svg class="icon" viewBox="0 0 24 24"><path d="M20 14.2A8.5 8.5 0 1 1 9.8 4a7 7 0 0 0 10.2 10.2z"/></svg>';
@@ -135,12 +130,11 @@ function initTheme(){
   applyTheme();
 }
 
-/* ---------------- AUTH STATE (RF05 / RF01 - no backend, in-memory only) ---------------- */
-let currentUser = null; // { name, email, kind:'amador'|'criador', profileType, status }
-let pendingAfterLogin = null; // {page,id} to resume after login
-const unlockedRecipes = new Set();   // RF03 pay-per-view
-const subscribedChefs = new Set();   // RF03 assinatura
-const myOrders = [];                 // RF04 pedidos de kit
+let currentUser = null;
+let pendingAfterLogin = null;
+const unlockedRecipes = new Set();
+const subscribedChefs = new Set();
+const myOrders = [];
 
 function requireLogin(action){
   if(currentUser){ action(); return; }
@@ -153,12 +147,11 @@ function requireLogin(action){
   goToTab('login');
 }
 
-/* ---------------- ROUTER ---------------- */
 let currentPage = 'home';
 let currentId = null;
 
 function pushHistory(page, id){
-  try{ history.pushState({page, id}, '', '#'+page+(id ? ('/'+id) : '')); }catch(e){ /* sandboxed iframe: ignore */ }
+  try{ history.pushState({page, id}, '', '#'+page+(id ? ('/'+id) : '')); }catch(e){   }
 }
 function goTo(page, id, replace = false){
   currentPage = page;
@@ -192,7 +185,6 @@ function topTabFor(page){
 function openDrawer(){ document.getElementById('drawer').classList.add('open'); document.getElementById('drawerBackdrop').classList.add('open'); }
 function closeDrawer(){ document.getElementById('drawer').classList.remove('open'); document.getElementById('drawerBackdrop').classList.remove('open'); }
 
-/* ---------------- NAV SCROLLSPY (desktop yellow indicator) ---------------- */
 let scrollSpyKey = 'home';
 let spyObserver = null;
 function currentNavKey(){
@@ -261,7 +253,6 @@ function initReveals(){
   els.forEach(el=>io.observe(el));
 }
 
-/* ---------------- HERO VIDEO (scroll-scrub effect) ---------------- */
 let heroVideoReady = false;
 function initHero(){
   const hero = document.querySelector('.hero');
@@ -272,8 +263,7 @@ function initHero(){
   requestAnimationFrame(()=>{ bg && bg.classList.add('in'); hero.classList.add('in'); });
   if(media){
     media.addEventListener('loadedmetadata', ()=>{ heroVideoReady = true; media.pause(); updateHeroScroll(); }, { once:true });
-    // start it briefly so the first frame is decoded, then pause and hand control to scroll
-    Promise.resolve(media.play()).then(()=>{ setTimeout(()=>{ media.pause(); heroVideoReady = true; updateHeroScroll(); }, 60); }).catch(()=>{ /* autoplay blocked - scroll scrub still works once user interacts */ });
+    Promise.resolve(media.play()).then(()=>{ setTimeout(()=>{ media.pause(); heroVideoReady = true; updateHeroScroll(); }, 60); }).catch(()=>{   });
   }
   initScrollSpy();
   updateHeroScroll();
@@ -289,7 +279,6 @@ function updateHeroScroll(){
   const p = Math.min(1, Math.max(0, window.scrollY / heroH));
   if(inner) inner.style.opacity = String(1 - p*1.1);
   if(reduced) return;
-  // scroll-scrubbed video: playback position follows scroll progress through the hero
   if(media && heroVideoReady && media.duration && isFinite(media.duration)){
     const target = p * media.duration;
     if(Math.abs(media.currentTime - target) > 0.05){ try{ media.currentTime = target; }catch(e){} }
@@ -297,14 +286,12 @@ function updateHeroScroll(){
   if(media) media.style.transform = `scale(${1 + p*0.06})`;
 }
 function handleHeroPointerEnter(){
-  // subtle motion cue: gently plays a couple of frames forward while hovering, like a "wake up" tick
   const media = document.getElementById('heroVideo');
   if(!media || !heroVideoReady || currentPage!=='home') return;
   Promise.resolve(media.play()).then(()=>{ setTimeout(()=>{ media.pause(); }, 220); }).catch(()=>{});
 }
 function toggleSearch(open){ const el = document.getElementById('searchSuggest'); if(el) el.classList.toggle('open', open); }
 
-/* ---------------- SMALL PARTIALS ---------------- */
 function photoHtml(url, badge){
   const style = 'background-image:url(' + JSON.stringify(String(url || '')) + ')';
   return '<div class="photo-img" style="' + esc(style) + '"></div><div class="photo-shade"></div>' + (badge ? '<span class="badge">'+badge+'</span>' : '');
@@ -327,7 +314,6 @@ function cardHtml(r){
     '<div class="mcard-foot">'+ratingHtml(r.rating, r.reviews)+'<span class="mprice">'+brl(r.price)+'</span></div></div>';
 }
 
-/* ---------------- PAGE RENDERERS ---------------- */
 function renderHome(){
   const featured = recipeById('risoto-funghi');
   const fc = chefs[featured.chef];
@@ -471,7 +457,6 @@ function renderHome(){
   `;
 }
 
-/* -------- aba "Vídeo" da receita -------- */
 const risotoReference = 'https://www.youtube.com/watch?v=ud5T6J7NCF8';
 
 function externalVideoLink(source){
@@ -566,7 +551,6 @@ function lessonTabHtml(recipe, unlocked){
   return '';
 }
 
-/* -------- RF03: comercialização flexível -------- */
 function isRecipeUnlocked(r){ return unlockedRecipes.has(r.id) || subscribedChefs.has(r.chef) || ownsRecipe(r); }
 
 function unavailableRecipe(message){
@@ -623,7 +607,6 @@ function renderRecipe(id){
   `;
 }
 
-/* -------- RNF03: geração de PDF com marca d'água dinâmica -------- */
 let jspdfLoading = null;
 function loadJsPDF(){
   if(window.jspdf) return Promise.resolve();
@@ -672,7 +655,6 @@ function downloadFichaPdf(id){
     y += 5;
     write('Modo de preparo', 11, 'bold');
     r.instrucoes.forEach((step, index) => write((index + 1) + '. ' + step, 11, 'normal', 17));
-    // Marca d'água e identificação em todas as páginas.
     for(let page = 1; page <= doc.internal.getNumberOfPages(); page++){
       doc.setPage(page);
       doc.setFontSize(9);
@@ -708,7 +690,6 @@ function renderChef(id){
   </div>`;
 }
 
-/* -------- RF04: checkout com validação de raio por geolocalização -------- */
 let kitLocation = null, kitLookup = 0;
 function refreshKitDelivery(){
   kitLookup++;
@@ -844,7 +825,6 @@ function renderCommunity(){
   </div>`;
 }
 
-/* -------- RF06: comunidade - postar resultado -------- */
 const communityPosts = [];
 let postDraftImg = null;
 let postDraftStars = 5;
@@ -912,9 +892,7 @@ async function handlePostFile(ev){
   }
 }
 
-/* -------- RF02: publicar receita -------- */
 
-/* -------- Login gate for protected pages -------- */
 function renderLoginGate(what){
   return `<div class="auth-wrap"><div class="auth-card" style="text-align:center">
     <h1 class="auth-title">Entre para continuar</h1>
@@ -924,7 +902,6 @@ function renderLoginGate(what){
   </div></div>`;
 }
 
-/* -------- RF05 / RF01: Login e Cadastro -------- */
 function renderRegisterChoice(){
   return `<div class="auth-wrap"><div class="auth-card">
     <h1 class="auth-title">Criar conta</h1>

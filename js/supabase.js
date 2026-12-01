@@ -1,13 +1,3 @@
-/* =====================================================================
-   supabase.js - terceiro modo de dados do GastroMatch (além de "local" e "servidor").
-   Fala direto com o Supabase por HTTP, sem biblioteca:
-     - login, cadastro e senha: Supabase Auth (GoTrue)  -> /auth/v1
-     - regras de negócio e dados: funções SQL gm_*       -> /rest/v1/rpc
-   As rotas abaixo são as mesmas de js/api.js, então nenhuma tela muda.
-   Ativado quando js/config.js define window.GM_SUPABASE = { url, key }.
-   A chave é a "publishable" (pública). NUNCA coloque a chave secret/service_role aqui.
-   O SQL (tabelas, RLS e funções) está em server/supabase.sql.
-   ===================================================================== */
 const SB = (() => {
   const SKEY = 'gm-sb-session';
   const cfg = () => (typeof window !== 'undefined' && window.GM_SUPABASE) || {};
@@ -17,7 +7,6 @@ const SB = (() => {
 
   const fail = (status, message) => { const e = new Error(message); e.status = status; throw e; };
 
-  /* ---------- sessão (guardada no navegador) ---------- */
   function loadSess(){
     try{ sess = JSON.parse(localStorage.getItem(SKEY)); }catch(e){ sess = null; }
     if(!sess && mem) sess = mem;
@@ -31,7 +20,6 @@ const SB = (() => {
       expires_at: j.expires_at || (Math.floor(Date.now() / 1000) + (j.expires_in || 3600)) });
   }
 
-  /* ---------- HTTP ---------- */
   const headers = token => ({ 'Content-Type':'application/json', apikey: cfg().key, ...(token ? { Authorization:'Bearer ' + token } : {}) });
   async function http(url, opt){
     let r;
@@ -62,7 +50,6 @@ const SB = (() => {
     return refreshing;
   }
 
-  /* chama uma função SQL gm_*; erros "GMxxx" viram erro HTTP xxx (como no servidor Node) */
   async function rpc(fn, args){
     const token = await freshToken();
     const r = await http(base() + '/rest/v1/rpc/' + fn, { method:'POST', headers: headers(token), body: JSON.stringify(args || {}) });
@@ -74,7 +61,6 @@ const SB = (() => {
     fail(r.status || 500, j.message || j.msg || 'Erro ao acessar o banco de dados.');
   }
 
-  /* ---------- rotas (mesmo contrato de js/api.js) ---------- */
   const routes = [];
   const route = (method, path, fn) => routes.push({ method, re: new RegExp('^' + path.replace(/:\w+/g, '([^/]+)') + '$'), fn });
   const needSession = () => { if(!sess) fail(401, 'Entre na sua conta para continuar.'); };
@@ -143,7 +129,6 @@ const SB = (() => {
     needSession();
     const me = await rpc('gm_me'); if(!me.user) fail(401, 'Entre na sua conta para continuar.');
     const nova = String(b.password || '');
-    /* confere a senha atual entrando de novo com ela */
     const v = await auth('/token?grant_type=password', { email: me.user.email, password: String(b.current || '') });
     if(!v.ok) fail(401, 'A senha atual está incorreta.');
     if(nova.length < 6) fail(422, 'A nova senha deve ter ao menos 6 caracteres.');
@@ -201,13 +186,11 @@ const SB = (() => {
   route('GET', '/admin/overview', () => rpc('gm_admin_overview'));
   route('POST', '/admin/creators/:id/:acao', (b, p) => rpc('gm_admin_creator', { p_id: Number(p[0]), p_acao: p[1] }));
 
-  /* ---------- API pública do módulo ---------- */
   async function request(method, path, body){
     const hit = routes.find(x => x.method === method && x.re.test(path));
     if(!hit) fail(404, 'Rota não encontrada.');
     return hit.fn(body || {}, hit.re.exec(path).slice(1));
   }
-  /* true se o banco respondeu; false -> o site cai para o modo local */
   async function init(){
     loadSess();
     try{

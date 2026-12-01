@@ -1,6 +1,3 @@
--- Esquema relacional do GastroMatch (baseado no DER v2.0).
--- SQLite por padrão; os tipos são simples e portáveis para PostgreSQL/Supabase
--- (trocar INTEGER PRIMARY KEY AUTOINCREMENT por SERIAL/IDENTITY).
 CREATE TABLE IF NOT EXISTS usuario (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   nome TEXT NOT NULL,

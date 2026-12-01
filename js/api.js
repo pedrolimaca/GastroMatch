@@ -1,13 +1,3 @@
-/* =====================================================================
-   api.js - camada de dados do GastroMatch.
-   Simula o back-end REST (rotas, status HTTP, validações de negócio) e
-   guarda tudo no localStorage. Para ligar o back-end real, defina API_BASE:
-   todas as telas já consomem os dados por API.get/post/patch/del.
-   Modos: 'supabase' (banco Postgres no Supabase, js/supabase.js), 'servidor' (banco SQLite via
-   server/index.js, detectado sozinho em /api ou definido em js/config.js) e 'local'
-   (localStorage, usado no Vercel estático quando não há banco configurado).
-   ===================================================================== */
-
 const API = (() => {
   const demo = typeof location !== 'undefined' && new URLSearchParams(location.search).get('demo') === '1';
   const KEY = demo ? 'gm-demo-db-taubate-v1' : 'gm-db-v1';
@@ -15,7 +5,6 @@ const API = (() => {
   const { CUPONS, ASSINATURA } = Checkout;
   let db, mem = null, base = (!demo && typeof window !== 'undefined' && window.GM_API_BASE) || null, sbMode = false;
 
-  /* ---------- util ---------- */
   const fail = (status, message) => { const e = new Error(message); e.status = status; throw e; };
   const today = () => new Date().toLocaleDateString('pt-BR');
   const nextId = key => (db.seq[key] = (db.seq[key] || 0) + 1);
@@ -26,7 +15,6 @@ const API = (() => {
   function save(){ const s = JSON.stringify(db); try{ localStorage.setItem(KEY, s); }catch(e){ mem = s; } }
   const distanceKm = GEO.distanceKm;
 
-  /* ---------- dados iniciais ---------- */
   async function seed(){
     const data = {
       seq: { user: 0, creator: 0, recipe: 0, tx: 0, order: 0, post: 0 },
@@ -61,7 +49,6 @@ const API = (() => {
     try{ const c = new AbortController(); setTimeout(() => c.abort(), 1500); const r = await fetch('/api/health', { signal:c.signal }); if(r.ok && (await r.json()).ok) base = '/api'; }catch(e){}
   }
   async function init(){
-    // O servidor configurado ou da própria origem precede o Supabase.
     if(!demo){
       await detect(); if(base) return;
       if(typeof SB !== 'undefined' && SB.enabled()){ sbMode = await SB.init(); if(sbMode) return; }
@@ -71,7 +58,6 @@ const API = (() => {
     if(!db || !db.users){ db = await seed(); save(); }
   }
 
-  /* ---------- sessão ---------- */
   const token = () => { try{ return localStorage.getItem(TOKEN); }catch(e){ return null; } };
   const setToken = v => { try{ v ? localStorage.setItem(TOKEN, v) : localStorage.removeItem(TOKEN); }catch(e){} };
   const userFrom = () => { const t = token(); return t ? db.users.find(u => String(u.id) === t) : null; };
@@ -85,7 +71,6 @@ const API = (() => {
   };
   const publicUser = u => ({ id:u.id, name:u.name, email:u.email, kind:u.kind });
 
-  /* ---------- rotas ---------- */
   const routes = [];
   const route = (method, path, fn) => routes.push({ method, re: new RegExp('^' + path.replace(/:\w+/g, '([^/]+)') + '$'), fn });
 
@@ -122,7 +107,6 @@ const API = (() => {
       orders: db.orders.filter(o => o.userId === u.id), tx: db.tx.filter(t => t.userId === u.id) };
   });
 
-  /* perfil: o próprio usuário altera nome e senha */
   route('PATCH', '/me', async b => {
     const u = needUser(), name = (b.name || '').trim();
     if(name.length < 3) fail(422, 'Informe o nome completo (mínimo 3 letras).');
@@ -138,7 +122,6 @@ const API = (() => {
     u.pass = await hash(b.password); save(); return {};
   });
 
-  /* privacidade: o usuário exclui a própria conta e todos os dados dela */
   route('POST', '/me/delete', async b => {
     const u = needUser();
     if(u.kind === 'admin') fail(403, 'A conta de administrador não pode ser excluída pelo site.');
@@ -217,7 +200,6 @@ const API = (() => {
     if(db.recipes.length === n) fail(404, 'Receita não encontrada.'); save(); return {};
   });
 
-  /* checkout: receita (pay-per-view), assinatura e kit. RN05: pagamento recusado = HTTP 402 */
   route('POST', '/checkout', async b => {
     const u = needUser();
     if(u.kind !== 'amador') fail(403, 'Contas de criador e administrador não realizam compras.');
@@ -237,7 +219,6 @@ const API = (() => {
     save(); return { tx, order };
   });
 
-  /* comunidade (RF06) */
   route('GET', '/posts', async () => ({ posts: db.posts }));
   route('POST', '/posts', async b => {
     const u = needUser();
@@ -259,7 +240,6 @@ const API = (() => {
     post.reply = b.text.trim(); post.replyBy = c.chefId; save(); return { post };
   });
 
-  /* painel do criador */
   route('GET', '/dashboard', async () => {
     const u = needUser(), c = creatorOf(u); if(!c) fail(403, 'Esta conta não é de criador.');
     const ok = c.status === 'APROVADO';
@@ -279,7 +259,6 @@ const API = (() => {
     o.status = b.status; save(); return { order: o };
   });
 
-  /* administração: curadoria de criadores (RN01) */
   route('POST', '/creator/document', async b => {
     const u = needUser(), c = creatorOf(u);
     if(u.kind !== 'criador' || !c) fail(403, 'Esta conta não é de criador.');
@@ -309,7 +288,6 @@ const API = (() => {
     c.status = p[1] === 'approve' ? 'APROVADO' : 'REJEITADO'; save(); return { creator: c };
   });
 
-  /* ---------- cliente ---------- */
   async function request(method, path, body){
     if(sbMode) return SB.request(method, path, body);
     if(base){
@@ -319,7 +297,7 @@ const API = (() => {
       if(j.token) setToken(j.token); if(path === '/auth/logout') setToken(null);
       return j;
     }
-    await new Promise(r => setTimeout(r, 120)); // latência simulada
+    await new Promise(r => setTimeout(r, 120));
     const hit = routes.find(x => x.method === method && x.re.test(path));
     if(!hit) fail(404, 'Rota não encontrada.');
     return hit.fn(body || {}, hit.re.exec(path).slice(1));

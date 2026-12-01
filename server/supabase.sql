@@ -1,19 +1,3 @@
--- =====================================================================
--- GastroMatch - banco de dados no Supabase (PostgreSQL)
---
--- COMO USAR: Supabase > SQL Editor > New query > cole TUDO > Run.
--- Pode rodar de novo sem problema (o script é idempotente).
---
--- Como a segurança funciona: todas as tabelas têm RLS ligado e NENHUMA
--- política, então o navegador não lê nem grava nas tabelas diretamente.
--- O site só conversa com o banco pelas funções gm_* abaixo, que conferem
--- quem está logado (auth.uid()) e aplicam as mesmas regras do servidor
--- Node (server/index.js): perfil, curadoria, raio de entrega, cupom, etc.
--- =====================================================================
-
--- ---------------------------------------------------------------------
--- 1) TABELAS
--- ---------------------------------------------------------------------
 begin;
 
 create schema if not exists extensions;
@@ -46,7 +30,6 @@ create table if not exists public.comprovante_criador (
   conteudo bytea not null check (octet_length(conteudo) between 1 and 2097152)
 );
 
--- Preços dos itens de demonstração, com os mesmos IDs de js/checkout.js.
 create table if not exists public.catalogo_demo (
   id text primary key,
   titulo text not null,
@@ -144,9 +127,6 @@ create index if not exists idx_tx_chef on public.transacao_financeira(chef_id);
 create index if not exists idx_pedido_chef on public.pedido_kit(chef_id);
 create index if not exists idx_post_chef on public.post_comunidade(chef_id);
 
--- ---------------------------------------------------------------------
--- 2) SEGURANÇA: RLS ligado, sem políticas = ninguém acessa direto
--- ---------------------------------------------------------------------
 alter table public.usuario enable row level security;
 alter table public.criador_conteudo enable row level security;
 alter table public.comprovante_criador enable row level security;
@@ -162,10 +142,6 @@ revoke all on public.usuario, public.criador_conteudo, public.comprovante_criado
   public.transacao_financeira, public.acesso_receita, public.assinatura, public.pedido_kit,
   public.post_comunidade from anon, authenticated;
 
--- ---------------------------------------------------------------------
--- 3) CADASTRO: ao criar a conta no Supabase Auth, cria o perfil no app
---    (o administrador NUNCA é criado por aqui; só por SQL, veja supabase-contas-demo.sql)
--- ---------------------------------------------------------------------
 create or replace function public.gm_handle_new_user() returns trigger
 language plpgsql security definer set search_path = public as $$
 declare
@@ -194,16 +170,11 @@ drop trigger if exists gm_on_auth_user_created on auth.users;
 create trigger gm_on_auth_user_created after insert on auth.users
   for each row execute function public.gm_handle_new_user();
 
--- contas que já existiam no Auth antes deste script ganham perfil de cozinheiro
 insert into public.usuario (id, nome, email, perfil)
 select u.id, coalesce(nullif(btrim(u.raw_user_meta_data->>'name'), ''), split_part(u.email, '@', 1)), lower(u.email), 'amador'
 from auth.users u
 where u.email is not null and not exists (select 1 from public.usuario x where x.id = u.id);
 
--- ---------------------------------------------------------------------
--- 4) FUNÇÕES INTERNAS (não ficam visíveis para o site)
--- ---------------------------------------------------------------------
--- erro com código HTTP embutido: SQLSTATE 'GM422' = HTTP 422, etc.
 create or replace function public.gm_fail(p_status int, p_msg text) returns void
 language plpgsql as $$
 begin
@@ -223,7 +194,6 @@ language sql immutable as $$
   select to_char(p_ts at time zone 'America/Sao_Paulo', 'DD/MM/YYYY')
 $$;
 
--- cada linha do texto vira um item da lista (ingredientes e modo de preparo)
 create or replace function public.gm_lines(p_txt text) returns jsonb
 language sql immutable as $$
   select coalesce(jsonb_agg(s.l order by s.n), '[]'::jsonb)
@@ -234,7 +204,6 @@ language sql immutable as $$
   where s.l <> ''
 $$;
 
--- mapeadores: mesmo formato JSON que o servidor Node devolve
 create or replace function public.gm_j_user(u public.usuario) returns jsonb
 language sql stable as $$
   select jsonb_build_object('id', u.id, 'name', u.nome, 'email', u.email, 'kind', u.perfil)
@@ -288,7 +257,6 @@ language sql stable as $$
   from public.post_comunidade po join public.usuario us on us.id = po.id_usuario where po.id = p_id
 $$;
 
--- quem está logado?
 create or replace function public.gm_need_user() returns public.usuario
 language plpgsql security definer set search_path = public as $$
 declare u public.usuario;
@@ -326,7 +294,6 @@ begin
   return u;
 end $$;
 
--- Distância em linha reta a partir da origem consultada no aplicativo.
 drop function if exists public.gm_distance_km(text, text);
 create or replace function public.gm_coords(p_chef text) returns float8[]
 language sql immutable as $$
@@ -425,9 +392,6 @@ begin
   on conflict (id_receita) do update set composicao = excluded.composicao, valor_kit = excluded.valor_kit, orientacoes = excluded.orientacoes;
 end $$;
 
--- ---------------------------------------------------------------------
--- 5) FUNÇÕES DA API (chamadas pelo site)
--- ---------------------------------------------------------------------
 create or replace function public.gm_ping() returns boolean
 language sql as $$ select true $$;
 
@@ -462,11 +426,6 @@ begin
   return jsonb_build_object('user', public.gm_j_user(u));
 end $$;
 
--- privacidade: apaga a conta do próprio usuário e todos os dados dela.
--- O banco confirma a senha atual com o hash do Supabase Auth e exige a palavra EXCLUIR.
--- Ao apagar auth.users, o ON DELETE CASCADE remove: usuario, criador_conteudo, receita, kit_ingrediente,
--- transacao_financeira, acesso_receita, assinatura, pedido_kit e post_comunidade da pessoa.
--- Antes, limpamos o que o criador deixou nos dados de OUTRAS pessoas (acessos, assinaturas e respostas).
 drop function if exists public.gm_delete_account(text);
 create or replace function public.gm_delete_account(p_confirm text, p_password text) returns jsonb
 language plpgsql security definer set search_path = public as $$
@@ -607,8 +566,6 @@ begin
   return '{}'::jsonb;
 end $$;
 
--- compra (receita, assinatura ou kit). O número do cartão NUNCA chega aqui:
--- o site valida o cartão e manda só "card_ok".
 create or replace function public.gm_checkout(p_data jsonb) returns jsonb
 language plpgsql security definer set search_path = public as $$
 declare
@@ -696,7 +653,6 @@ begin
   returning id into v_tid;
 
   if v_recusado then
-    -- não dá para usar "raise" aqui: ele desfaria o registro da transação recusada
     return jsonb_build_object('refused', true, 'tx', public.gm_tx_json(v_tid));
   end if;
   if v_type = 'receita' then
@@ -916,9 +872,6 @@ begin
   return jsonb_build_object('creator', public.gm_j_creator(c));
 end $$;
 
--- ---------------------------------------------------------------------
--- 6) PERMISSÕES: só as funções da API ficam acessíveis ao site
--- ---------------------------------------------------------------------
 do $$
 declare
   r record;
@@ -943,9 +896,6 @@ begin
   end loop;
 end $$;
 
--- ---------------------------------------------------------------------
--- 7) DADOS INICIAIS: os 8 restaurantes parceiros do catálogo base
--- ---------------------------------------------------------------------
 insert into public.criador_conteudo (chef_id, nome_publico, tipo_perfil, documento_path, status_validacao, termo_sanitario_aceito, raio_entrega_km)
 values
   ('torino',  'Osteria Torino',     'restaurante', 'cnpj_torino.pdf',  'APROVADO', true, 5),
@@ -973,6 +923,5 @@ values
 on conflict (id) do update set titulo = excluded.titulo, chef_id = excluded.chef_id,
   preco = excluded.preco, valor_kit = excluded.valor_kit;
 
--- avisa a API do Supabase para reconhecer as funções novas
 notify pgrst, 'reload schema';
 commit;
