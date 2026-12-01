@@ -1,0 +1,10 @@
+GastroMatch | Sprint 3 | 30/11/2026 (Brasília) | código bea3a05
+Comando: node tests/sprint3-video-browser.test.cjs (SQLite e Chromium 156)
+
+PASS  18 rotas públicas e portões de acesso em 360, 768 e 1280 px.
+PASS  Demonstração WebM reproduziu e pausou ao trocar de seção.
+PASS  Curadoria aprova uma criadora pendente pela interface.
+PASS  Prévia reproduziu um WebM. Link Vimeo, rascunho, publicação e visualização pelo criador.
+PASS  Compra simulada libera YouTube no celular e trocar de seção remove o player.
+PASS  Comunidade bloqueia antes da compra, rejeita arquivo inválido e publica dúvida sem nota com foto.
+PASS  Kit mostra porções e orientação no checkout e guarda a orientação no pedido.
