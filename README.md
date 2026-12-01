@@ -53,14 +53,46 @@ A interface usa **HTML, CSS e JavaScript**. O roteamento e as telas chamam uma c
 
 O servidor Node da mesma origem tem prioridade fora de `?demo=1`. Se o ambiente configurado estiver indisponível, o aplicativo pode usar armazenamento local. Os dados desse modo ficam no navegador e não são transferidos automaticamente para a nuvem.
 
-| Caminho | Responsabilidade |
-|---|---|
-| `index.html`, `css/`, `assets/` | Estrutura das páginas, estilos, imagens e mídia de demonstração. |
-| `js/script.js`, `js/features.js`, `js/pages.js` | Catálogo, formulários, pagamento, painéis e perfil. |
-| `js/api.js`, `js/supabase.js`, `js/config.js` | Seleção do modo de dados, API local e adaptador do Supabase. |
-| `js/video.js`, `js/certificates.js`, `js/checkout.js`, `js/geo.js` | Validação de videoaula e comprovante, regras do checkout e distância por origem. |
-| `server/index.js`, `server/schema.sql`, `server/supabase.sql` | API Node, SQLite e esquema PostgreSQL com funções de acesso. |
-| `tests/`, `docs/` | Testes e documentação do projeto. |
+### Estrutura de arquivos
+
+```text
+GastroMatch/
+├── index.html                       # Entrada da aplicação
+├── package.json                     # Comandos de execução e testes
+├── css/
+│   └── style.css                    # Estilos e layout responsivo
+├── assets/                          # Imagens e mídia de demonstração
+├── js/
+│   ├── script.js                    # Navegação e catálogo
+│   ├── features.js                  # Formulários, pagamento e painéis
+│   ├── pages.js                     # Perfil, ajuda e privacidade
+│   ├── api.js                       # Seleção do modo de dados e API local
+│   ├── config.js                    # Configuração das conexões
+│   ├── supabase.js                  # Adaptador para Supabase Auth e PostgreSQL
+│   ├── checkout.js                  # Regras de compra e preços
+│   ├── geo.js                       # Busca por endereço e cálculo de distância
+│   ├── certificates.js             # Validação de comprovantes
+│   ├── video.js                     # Validação e resolução de links de videoaulas
+│   ├── community.js                 # Regras da comunidade
+│   └── demo.js                      # Restaurante e receitas de demonstração
+├── server/
+│   ├── index.js                     # Servidor HTTP e API Node.js
+│   ├── schema.sql                   # Estrutura do SQLite
+│   ├── supabase.sql                 # Estrutura e funções do PostgreSQL
+│   └── supabase-contas-demo.sql      # Preparação de contas de teste
+├── tests/                           # Testes de negócio, integração e interface
+└── docs/
+    ├── ERS.md                       # Especificação de requisitos
+    ├── API.md                       # Contrato da API
+    ├── TESTES.md                    # Relatório e evidências
+    ├── diagramas/                   # Arquitetura, DER e fluxos
+    └── sprint-3/
+        ├── MANUAL-APLICACAO.md        # Guia ilustrado para cozinheiro e chef
+        ├── MANUAL.md                  # Instalação e implantação
+        └── imagens-manual/            # Capturas de tela do guia
+```
+
+[Ver o diagrama de arquitetura](docs/diagramas/arquitetura.svg)
 
 Para configurar a nuvem, aplique `server/supabase.sql` pelo SQL Editor do projeto Supabase de homologação e use somente as credenciais públicas adequadas em `js/config.js`. Valide as contas e permissões antes de atualizar o projeto publicado. A curadoria de arquivos e a validação de entrega por endereço dependem da versão atual do SQL no banco hospedado. [Roteiro de homologação](docs/sprint-3/HOMOLOGACAO.md)
 
