@@ -1,10 +1,12 @@
 # Relatório de testes — Sprint 3
 
-**Execução de referência** — 30/11/2026, horário de Brasília. Código no commit [bea3a05](https://github.com/pedrolimaca/GastroMatch/tree/bea3a05).
+**Execução de referência anterior** — 30/11/2026, horário de Brasília. Código no commit [bea3a05](https://github.com/pedrolimaca/GastroMatch/tree/bea3a05).
 
 **Ambientes** — Node.js 24.22.3, SQLite descartável, Chromium 156 com Playwright 1.65.1 e PostgreSQL isolado em PGlite 0.6.1 com Auth simulado. O adaptador Supabase usa respostas de teste em `npm test`.
 
 ## Resumo da execução
+
+A [reexecução complementar de segurança](#testes-de-segurança) registra os novos testes e resultados.
 
 | Execução | Resultado | Evidência |
 |---|---|---|
@@ -42,7 +44,25 @@ Os identificadores seguem a [ERS](ERS.md#requisitos-funcionais). Em cada linha, 
 | **RNF06 — Persistência compartilhada** | Consultar pedido e transação em perfis diferentes usando o mesmo SQLite. Entrar em um segundo cliente com o Supabase Auth local e recuperar um acesso comprado. | **Aprovado em ambiente isolado.** A evidência do segundo cliente vem da integração anterior em contêineres. [Jornada SQLite][log-jornada] · [Integração com Auth][log-auth] |
 | **RNF07 — Continuidade** | Simular falha no ping do Supabase e abrir a demonstração com `?demo=1`. | **Aprovado em teste.** O adaptador desativa o modo Supabase se o ping falha e a demonstração funciona sem chamadas ao banco. Os dados locais ficam naquele navegador. [Adaptador simulado][log-api] · [Demonstração no Chromium][log-jornada] |
 | **RNF08 — Privacidade da conta** | Confirmar exclusão autenticada, remoção do comprovante junto ao perfil e restrição de leitura do arquivo à administração. | **Aprovado para os controles testados em ambiente isolado.** [API SQLite][log-sqlite] · [Exclusão e permissões no PostgreSQL][log-postgres] · [Aviso de privacidade no cadastro][print-cadastro] |
-| **RNF09 — Testabilidade** | Executar `npm test` e repetir as suítes adicionais conforme os comandos de reprodução. | **Aprovado.** O comando padrão executou 46 testes. As suítes de SQLite, SQL e Chromium têm logs próprios. [Saída do npm test][log-api] · [Suítes do projeto](../tests/) |
+| **RNF09 — Testabilidade** | Executar `npm test` e repetir as suítes adicionais conforme os comandos de reprodução. | **Aprovado.** O comando padrão executou 46 testes na referência anterior. As suítes de SQLite, SQL e Chromium têm logs próprios. [Saída do npm test][log-api] · [Suítes do projeto](../tests/) |
+
+## Testes de segurança
+
+A revisão complementar cobre **RNF05 — Conta e sessão**, **RNF08 — Privacidade da conta** e os controles de acesso de **RF01**, **RF02** e **RF09**. Foram usados bancos descartáveis, contas fictícias e respostas simuladas no adaptador Supabase.
+
+| Controle | Resultado esperado e observado | Evidência |
+|---|---|---|
+| Cadastro e privilégios | O cadastro público que solicita perfil administrativo cria uma conta de cozinheiro. A tentativa de abrir a curadoria com essa conta retorna **403**. O gatilho do Supabase local também registra o perfil como amador. | [API Node com SQLite][seg-sqlite] · [Verificação no PostgreSQL][seg-postgres] |
+| Autenticação e sessão | A senha incorreta e o acesso a rotas protegidas sem login retornam **401**. O adaptador renova sessões expiradas e limpa a sessão quando o Supabase simulado rejeita o token. | [API local e adaptador][seg-api] |
+| Autorização por perfil e propriedade | Um chef não edita receita de outro criador. O comprovante de qualificação só pode ser lido pela administração, e o link de uma videoaula de criador exige autorização. | [API Node com SQLite][seg-sqlite] · [Verificação no PostgreSQL][seg-postgres] |
+| Acesso direto ao banco | As 11 tabelas da aplicação estão com **Row Level Security** habilitado no esquema testado. Os papéis `anon` e `authenticated` não têm permissão direta para ler, inserir, atualizar ou excluir nessas tabelas. | [Verificação no PostgreSQL][seg-postgres] |
+| Exclusão e privacidade | O sistema exige senha e confirmação para excluir a conta. Os cenários verificam a remoção dos dados associados, o bloqueio de um novo login e a exclusão do comprovante vinculado ao criador. | [API Node com SQLite][seg-sqlite] · [Verificação no PostgreSQL][seg-postgres] · [Fluxo no navegador][log-browser] |
+
+Na reexecução complementar, `npm test` passou com **47 testes**. Foram 31 cenários de negócio e 16 do adaptador. Os 31 cenários de negócio também passaram na API HTTP sobre SQLite. A suíte de PostgreSQL isolado passou com as novas verificações de RLS e de perfil de cadastro. Os resultados se referem aos controles listados. A validação com as configurações e permissões atuais do Supabase hospedado ainda precisa ser realizada.
+
+[seg-api]: sprint-3/evidencias/seguranca/01-local-e-adaptador.txt
+[seg-sqlite]: sprint-3/evidencias/seguranca/02-sqlite.txt
+[seg-postgres]: sprint-3/evidencias/seguranca/03-postgres.txt
 
 ## Evidências da execução
 

@@ -23,6 +23,23 @@ const checkout = data => rpc('gm_checkout', data);
   await db.exec(schema);
   await db.exec(schema);
   console.log('PASS  SQL aplicado duas vezes em PostgreSQL local (PGlite); Auth simulado.');
+  const tables = [
+    'usuario', 'criador_conteudo', 'comprovante_criador', 'catalogo_demo', 'receita',
+    'kit_ingrediente', 'transacao_financeira', 'acesso_receita', 'assinatura', 'pedido_kit', 'post_comunidade',
+  ];
+  for(const table of tables){
+    const { rows:[acl] } = await db.query(`
+      select c.relrowsecurity as rls,
+        has_table_privilege('anon', $1, 'SELECT, INSERT, UPDATE, DELETE') as anon,
+        has_table_privilege('authenticated', $1, 'SELECT, INSERT, UPDATE, DELETE') as authenticated
+      from pg_class c where c.oid = to_regclass($1)
+    `, ['public.' + table]);
+    assert.equal(acl.rls, true, table + ': RLS precisa estar habilitado');
+    assert.equal(acl.anon, false, table + ': acesso direto de visitante');
+    assert.equal(acl.authenticated, false, table + ': acesso direto de sessão comum');
+  }
+  console.log('PASS  RLS habilitado e acesso direto negado a anon e authenticated nas 11 tabelas da aplicação.');
+
   const catalog = (await db.query('select * from catalogo_demo')).rows;
   assert.equal(catalog.length,10);
   for(const item of catalog){
@@ -30,7 +47,9 @@ const checkout = data => rpc('gm_checkout', data);
     assert.deepEqual([item.titulo,item.chef_id,Number(item.preco),Number(item.valor_kit)], [base.name,base.chefId,base.price,base.kitPrice]);
   }
   console.log('PASS  10 receitas e preços de demonstração iguais ao catálogo JavaScript.');
-  await db.query("insert into auth.users values ($1,'cliente@exemplo.test','{\"name\":\"Pessoa Teste\"}',extensions.crypt('senha-teste',extensions.gen_salt('bf',4)))", [buyer]);
+  await db.query("insert into auth.users values ($1,'cliente@exemplo.test','{\"name\":\"Pessoa Teste\",\"kind\":\"admin\"}',extensions.crypt('senha-teste',extensions.gen_salt('bf',4)))", [buyer]);
+  assert.equal((await db.query('select perfil from usuario where id=$1', [buyer])).rows[0].perfil, 'amador');
+  console.log('PASS  Cadastro público no PostgreSQL preserva o perfil amador quando o perfil administrativo é solicitado.');
   await db.query("insert into auth.users values ($1,'chef@exemplo.test','{\"kind\":\"criador\",\"name\":\"Chef Teste\",\"doc\":\"demo.pdf\",\"termo\":true}',extensions.crypt('senha-teste',extensions.gen_salt('bf',4)))", [creator]);
   const admin = '33333333-3333-4333-8333-333333333333';
   await db.query("insert into auth.users values ($1,'admin@exemplo.test','{}','')", [admin]);
