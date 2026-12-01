@@ -1,0 +1,10 @@
+GastroMatch | Sprint 3 | 30/11/2026 (Brasília) | código bea3a05
+Comando: node tests/sprint3-postgres.test.cjs (PGlite 0.6.1)
+
+PASS  SQL aplicado duas vezes em PostgreSQL local (PGlite); Auth simulado.
+PASS  10 receitas e preços de demonstração iguais ao catálogo JavaScript.
+PASS  Certificado privado: upload, acesso administrativo e isolamento da tabela.
+PASS  URL de vídeo validada. Catálogo oculta o link e a RPC exige autorização.
+PASS  Receita publicada, kit, cupom e assinatura usam preço e título da base.
+PASS  CEP inválido, referência inexistente, curadoria, recusa registrada e acesso preservado.
+PASS  Exclusão exige confirmação e senha conferida no banco; dados do comprador removidos em cascata.
