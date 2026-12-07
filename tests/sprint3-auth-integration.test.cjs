@@ -18,7 +18,7 @@ const qaFetch = (input, opts) => {
 };
 
 const source = fs.readFileSync(path.resolve(__dirname, '../js/supabase.js'), 'utf8');
-const makeClient = new Function('window', 'localStorage', 'fetch', 'Checkout', source + '\nreturn SB;');
+const makeClient = new Function('window', 'localStorage', 'fetch', 'Checkout', 'LinkedIn', source + '\nreturn SB;');
 function client(){
   const data = new Map();
   const storage = {
@@ -26,7 +26,7 @@ function client(){
     setItem:(k,v) => data.set(k,v),
     removeItem:k => data.delete(k)
   };
-  return makeClient(window, storage, qaFetch, require('../js/checkout.js'));
+  return makeClient(window, storage, qaFetch, require('../js/checkout.js'), require('../js/linkedin.js'));
 }
 const password = 'QA-demo-D8ufXp64';
 const updatedPassword = 'QA-demo-8pNmXz21';
@@ -39,20 +39,17 @@ const buyerEmail = 'buyer-gm-'+stamp+'@example.org';
   assert.equal(await sb.init(),true);
   const login = (email,pass = password) => sb.request('POST','/auth/login',{email,password:pass});
   const create = body => sb.request('POST','/auth/register',{password,...body});
-  const certificate = {name:'referencia-teste.pdf',content:Buffer.from('%PDF-1.4\n% Comprovante fictício').toString('base64')};
-  await create({name:'Criador Homologação',email:chefEmail,kind:'criador',tipo:'chef',doc:certificate.name,raio:5,termo:true});
-  await sb.request('POST','/creator/document',certificate);
+  const profileUrl = 'https://www.linkedin.com/in/chef-homologacao/';
+  await create({name:'Criador Homologação',email:chefEmail,kind:'criador',tipo:'chef',doc:profileUrl,raio:5,termo:true});
   await assert.rejects(sb.request('POST','/recipes',{name:'Receita',price:20,minutes:15}),{status:403});
   await login(adminEmail,adminPassword);
   const pending = (await sb.request('GET','/admin/overview')).creators.find(entry => entry.user.email === chefEmail);
   assert.equal(pending.status,'PENDENTE');
-  assert.equal(pending.hasDocument,true);
-  const certificateRoute = '/admin/creators/'+pending.id+'/document';
-  assert.deepEqual(await sb.request('GET',certificateRoute),{document:{...certificate,mime:'application/pdf'}});
+  assert.equal(pending.doc,profileUrl);
+  assert.equal(pending.hasDocument,false);
+  console.log('PASS  LinkedIn recebido pela administração direto do cadastro.');
   await sb.request('POST','/admin/creators/'+pending.id+'/approve');
   await login(chefEmail);
-  await assert.rejects(sb.request('GET',certificateRoute),{status:403});
-  console.log('PASS  Comprovante do cadastro disponível na curadoria e restrito ao administrador.');
   const video = 'https://youtu.be/abcdefghijk';
   const {recipe} = await sb.request('POST','/recipes',{name:'Aula de homologação',price:35,kitPrice:50,kitPortions:'Arroz | 200 g',kitGuide:'Use o arroz restante em outra refeição.',minutes:19,video,ingredientes:'Arroz',instrucoes:'Toste o arroz',draft:true});
   assert.equal((await sb.request('GET','/recipes/'+recipe.id+'/video')).video,video);

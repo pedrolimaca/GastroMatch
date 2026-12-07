@@ -9,8 +9,8 @@ O GastroMatch é um protótipo acadêmico que conecta cozinheiros amadores a che
 | Perfil | Recursos |
 |---|---|
 | Cozinheiro amador | Buscar por prato, chef ou ingrediente, combinar filtros, favoritar, simular compra avulsa ou assinatura, assistir à aula liberada, usar o modo cozinha, baixar a ficha em PDF, pedir kit e acompanhar o histórico. |
-| Chef ou restaurante | Cadastrar o perfil, enviar ou reenviar comprovante para curadoria, publicar ou salvar rascunhos, adicionar videoaula e kit, configurar o raio, acompanhar pedidos e responder dúvidas. |
-| Administrador | Revisar cadastros pendentes e comprovantes disponíveis, aprovar ou rejeitar criadores e consultar usuários e transações. |
+| Chef ou restaurante | Cadastrar o perfil com o link do LinkedIn, publicar ou salvar rascunhos, adicionar videoaula e kit, configurar o raio, acompanhar pedidos e responder dúvidas. |
+| Administrador | Revisar cadastros pendentes, abrir o LinkedIn do criador pela Curadoria, aprovar ou rejeitar perfis e consultar usuários e transações. |
 
 **Pagamento e entrega são simulados.** O Pix de demonstração aprova imediatamente. O cartão permite testar aprovação e recusa sem preencher dados bancários. O cupom `GASTRO10` aplica 10%. O preço registrado vem do catálogo na camada de dados. Fora do raio, o cozinheiro pode escolher retirada.
 

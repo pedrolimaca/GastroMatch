@@ -704,9 +704,6 @@ html[data-theme="dark"] .danger-btn{ color:#1F1C17; }
 .payment-page .modal-actions{ flex-wrap:wrap; }
 .payment-page #payCupom{ min-width:0; }
 
-.certificate-form{ margin:24px 0 48px; }
-.certificate-form h3{ margin:0 0 8px; }
-.certificate-status:not(:empty){ margin-top:10px; font-size:13px; }
 #admin-root{ margin-bottom:48px; }
 #admin-root .table-scroll{ margin-top:12px; }
 .certificate-cell{ min-width:155px; max-width:245px; overflow-wrap:anywhere; }

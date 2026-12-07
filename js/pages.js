@@ -335,7 +335,7 @@ function renderHelp(){
     ['Como sei se o kit chega no meu endereço?', 'Cada chef define um raio de entrega entre 1 e 15 km. No pedido você informa o CEP e, se quiser mais precisão, o número do endereço. O sistema compara a distância em linha reta com o raio. Fora do raio, é possível retirar no estabelecimento.'],
     ['Existe cupom de desconto?', 'Sim, no pagamento você pode informar um cupom válido. Cupons de teste do protótipo: GASTRO10 (10%) e CHEF20 (20%).'],
     ['Posso baixar o vídeo ou a receita?', 'A ficha em PDF fica disponível após liberar a receita e identifica a conta que a baixou. O provedor da videoaula determina as opções de reprodução e compartilhamento.'],
-    ['Como me torno um chef parceiro?', 'Crie uma conta de Chef ou Restaurante, anexe o comprovante e aceite o termo sanitário. O painel mostra a situação da análise pela administração.'],
+    ['Como me torno um chef parceiro?', 'Crie uma conta de Chef ou Restaurante, informe o link do LinkedIn e aceite o termo sanitário. O painel mostra a situação da análise pela administração.'],
     ['Quero ver como funciona sem criar conta. Há contas de teste?', 'Sim. Abra o ambiente de demonstração e selecione uma das contas de teste na tela de login.'],
   ];
   return infoWrap(`<h1>Central de ajuda</h1><p class="lead">Respostas rápidas para as dúvidas mais comuns sobre receitas, kits e pagamentos.</p>
@@ -355,7 +355,7 @@ function renderTerms(){
   return infoWrap(`<h1>Termos de uso</h1><p class="lead">Regras gerais para usar o GastroMatch.</p>
     <div class="note-box">Este texto descreve o funcionamento do protótipo e não substitui termos jurídicos definitivos. Os pagamentos são simulados e nenhuma cobrança real é feita.</div>
     <h2>Contas</h2><ul><li>Há três tipos de conta: cozinheiro, criador (chef ou restaurante) e administrador.</li><li>Você é responsável pelas informações do seu cadastro e pela guarda da sua senha.</li></ul>
-    <h2>Criadores de conteúdo</h2><ul><li>O perfil só é publicado após a curadoria, mediante diploma válido ou CNPJ ativo.</li><li>Quem vende kits deve aceitar o termo de conformidade sanitária para manipulação e transporte de alimentos.</li><li>O criador define o raio de entrega, de 1 a 15 km, e responde às dúvidas sobre as próprias receitas.</li></ul>
+    <h2>Criadores de conteúdo</h2><ul><li>A publicação de receitas depende da análise do perfil profissional pela administração, que consulta o link do LinkedIn informado no cadastro.</li><li>Quem vende kits deve aceitar o termo de conformidade sanitária para manipulação e transporte de alimentos.</li><li>O criador define o raio de entrega, de 1 a 15 km, e responde às dúvidas sobre as próprias receitas.</li></ul>
     <h2>Compras</h2><ul><li>É possível comprar uma receita, assinar o catálogo de um chef ou pedir um kit de ingredientes.</li><li>O pedido de kit também é simulado. O raio define a opção de entrega de teste e a retirada fica disponível.</li><li>As fichas em PDF identificam a conta que as baixou. Videoaulas de terceiros seguem as regras e permissões do provedor.</li></ul>
     <h2>Comunidade</h2><p>Ao publicar fotos, notas e comentários, você declara ser autor do conteúdo e concorda em manter um ambiente respeitoso.</p>`);
 }
@@ -368,7 +368,7 @@ function renderPrivacy(){
   };
   return infoWrap(`<h1>Privacidade</h1><p class="lead">Como o GastroMatch usa dados no protótipo acadêmico.</p>
     <h2>Conta e comunidade</h2>
-    <p>Usamos nome, e-mail e credenciais para criar a conta e permitir acesso. No cadastro de criador, usamos o tipo de perfil, o comprovante de qualificação para análise pela administração e o raio de entrega para estimar a área de entrega simulada. Fotos, avaliações e comentários publicados na comunidade ficam visíveis a outros visitantes.</p>
+    <p>Usamos nome, e-mail e credenciais para criar a conta e permitir acesso. No cadastro de criador, a administração consulta o tipo de perfil e o link do LinkedIn para a curadoria. O raio de entrega permite estimar a área de entrega simulada. Fotos, avaliações e comentários publicados na comunidade ficam visíveis a outros visitantes.</p>
     <p>${storage[mode]}</p>
     <h2>Pagamento e pedidos de teste</h2>
     <p>Registramos item, método, valor e resultado da simulação junto à conta para liberar conteúdo e mostrar o histórico. Nenhuma cobrança é feita e o formulário dispensa números de cartão, dados bancários e chaves Pix. Ao confirmar um pedido de entrega simulado, o CEP fica no histórico.</p>

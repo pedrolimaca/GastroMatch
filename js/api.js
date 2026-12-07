@@ -3,6 +3,7 @@ const API = (() => {
   const KEY = demo ? 'gm-demo-db-taubate-v1' : 'gm-db-v1';
   const TOKEN = demo ? 'gm-demo-token-taubate' : 'gm-token';
   const { CUPONS, ASSINATURA } = Checkout;
+  const linkedin = typeof LinkedIn === 'undefined' ? require('./linkedin.js') : LinkedIn;
   let db, mem = null, base = (!demo && typeof window !== 'undefined' && window.GM_API_BASE) || null, sbMode = false;
 
   const fail = (status, message) => { const e = new Error(message); e.status = status; throw e; };
@@ -81,14 +82,15 @@ const API = (() => {
     if((b.password || '').length < 6) fail(422, 'A senha deve ter ao menos 6 caracteres.');
     if(db.users.some(u => u.email === email)) fail(409, 'Este e-mail já está cadastrado. Entre na sua conta.');
     const criador = b.kind === 'criador';
+    const doc = criador ? linkedin.normalize(b.doc) : null;
     if(criador){
       if(!b.termo) fail(422, 'É obrigatório aceitar as normas da Vigilância Sanitária para prosseguir.');
-      if(!b.doc) fail(422, 'Envie um Diploma válido ou Alvará/CNPJ para a curadoria profissional.');
+      if(!doc) fail(422, linkedin.invalid);
       const r = Number(b.raio); if(!(r >= 1 && r <= 15)) fail(422, 'O raio de entrega deve ficar entre 1 e 15 km.');
     }
     const user = { id: nextId('user') + 4, name, email, pass: await hash(b.password), kind: criador ? 'criador' : 'amador' };
     db.users.push(user);
-    if(criador) db.creators.push({ id: nextId('creator') + 9, userId:user.id, chefId:'u' + user.id, tipo:b.tipo || 'chef', doc:b.doc, raio:Number(b.raio), termo:true, status:'PENDENTE' });
+    if(criador) db.creators.push({ id: nextId('creator') + 9, userId:user.id, chefId:'u' + user.id, tipo:b.tipo || 'chef', doc, raio:Number(b.raio), termo:true, status:'PENDENTE' });
     save(); setToken(user.id);
     return { user: publicUser(user) };
   });
