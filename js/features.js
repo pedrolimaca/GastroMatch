@@ -123,7 +123,7 @@ async function doRegisterAmador(){
   catch(e){ box.innerHTML = fmtErr(e); }
 }
 async function readCertificate(file){
-  if(!file || file.size > Certificates.limit || !Certificates.accept.split(',').includes(file.type)){
+  if(!file || !file.size || file.size > Certificates.limit){
     throw new Error(Certificates.invalid);
   }
   const content = await new Promise((resolve, reject) => {
@@ -150,11 +150,13 @@ async function doRegisterCriador(button){
     const file = await readCertificate(g('regCDoc').files[0]);
     if(!box.isConnected) return;
     await API.post('/auth/register', { ...profile, doc:file.name });
-    let sent = true;
-    try{ await sendCertificate(file); }catch(e){ sent = false; }
+    let uploadError = '';
+    try{ await sendCertificate(file); }catch(e){ uploadError = e.message; }
     await loadSession();
     goToTab('dashboard');
-    showToast(sent ? 'Cadastro e comprovante enviados para a curadoria.' : 'Conta criada. Envie o comprovante em Meu painel para concluir.');
+    showToast(uploadError
+      ? 'Conta criada. Falha no envio do comprovante: ' + uploadError + ' Tente novamente em Meu painel.'
+      : 'Cadastro e comprovante enviados para a curadoria.');
   }catch(e){ box.innerHTML = fmtErr(e); }
   finally{ button.disabled = false; }
 }
@@ -388,7 +390,7 @@ function paintDashboard(){
   let h = `<h2 class="dash-title">${esc(name)}, painel do criador</h2><p class="dash-sub">${esc(currentUser.email)} ${pill(c.status === 'PENDENTE' ? 'PENDENTE DE VALIDAÇÃO' : c.status)} <small>${API.mode() === 'local' ? 'dados salvos no navegador' : 'dados no banco de dados'}</small></p>`;
   if(c.status !== 'APROVADO'){
     h += `<div class="alert-box">${c.status === 'PENDENTE' ? 'Seu cadastro está em análise pela curadoria. Publicar receitas e cadastrar kits será liberado após a aprovação.' : 'Seu cadastro foi rejeitado pela curadoria. Você pode enviar um novo comprovante pelo painel.'}</div>
-      <div class="rev-cards"><div class="rev-card"><small>documento enviado</small><b style="font-size:15px">${esc(c.doc)}</b></div><div class="rev-card"><small>termo sanitário</small><b style="font-size:15px">${c.termo ? 'Aceito' : 'Pendente'}</b></div><div class="rev-card"><small>raio de entrega</small><b>${c.raio} km</b></div></div>`;
+      <div class="rev-cards"><div class="rev-card"><small>nome do comprovante</small><b style="font-size:15px">${esc(c.doc)}</b></div><div class="rev-card"><small>termo sanitário</small><b style="font-size:15px">${c.termo ? 'Aceito' : 'Pendente'}</b></div><div class="rev-card"><small>raio de entrega</small><b>${c.raio} km</b></div></div>`;
     root.innerHTML = h + certificateForm(); return;
   }
   const tabs = [['visao', 'Visão geral'], ['rec', 'Receitas'], ['ped', 'Pedidos de kit'], ['com', 'Comunidade'], ['ent', 'Entrega']];
@@ -527,7 +529,11 @@ async function loadAdmin(){
 }
 let certificateUrl = null;
 function clearCertificatePreview(){
-  if(certificateUrl) URL.revokeObjectURL(certificateUrl);
+  if(!certificateUrl) return;
+  const dialog = document.getElementById('certificateDialog');
+  dialog?.querySelector('.certificate-preview').replaceChildren();
+  dialog?.querySelectorAll('a').forEach(link => link.removeAttribute('href'));
+  URL.revokeObjectURL(certificateUrl);
   certificateUrl = null;
 }
 async function viewCertificate(button, id){
@@ -535,13 +541,24 @@ async function viewCertificate(button, id){
   button.disabled = true;
   status.textContent = 'Carregando comprovante…';
   try{
-    const { document:file } = await API.get('/admin/creators/' + id + '/document');
+    const data = await API.get('/admin/creators/' + id + '/document');
     if(!button.isConnected || currentUser?.kind !== 'admin') return;
+    const file = Certificates.validate(data.document || {}, () => {
+      throw new Error('O comprovante está inválido. Solicite ao criador um novo arquivo.');
+    });
     const bytes = Uint8Array.from(atob(file.content), value => value.charCodeAt(0));
     const dialog = document.getElementById('certificateDialog');
     clearCertificatePreview();
     certificateUrl = URL.createObjectURL(new Blob([bytes], { type:file.mime }));
-    dialog.querySelector('a').href = certificateUrl;
+    dialog.querySelector('.certificate-open').href = certificateUrl;
+    const download = dialog.querySelector('.certificate-download');
+    download.href = certificateUrl;
+    download.download = file.name;
+    const preview = document.createElement(file.mime === 'application/pdf' ? 'iframe' : 'img');
+    if(preview.tagName === 'IFRAME') preview.title = 'Prévia do comprovante em PDF';
+    else preview.alt = 'Comprovante de qualificação enviado pelo criador';
+    preview.src = certificateUrl;
+    dialog.querySelector('.certificate-preview').replaceChildren(preview);
     dialog.querySelector('.certificate-filename').textContent = file.name;
     dialog.showModal();
     status.textContent = '';
@@ -567,8 +584,10 @@ function paintAdmin(){
     <dialog id="certificateDialog" class="certificate-dialog" aria-labelledby="certificateTitle" onclose="clearCertificatePreview()">
       <h2 id="certificateTitle">Comprovante da curadoria</h2>
       <p class="certificate-filename"></p>
+      <div class="certificate-preview"></div>
       <div class="modal-actions"><form method="dialog"><button class="cancel">Fechar</button></form>
-        <a class="tiny-btn" target="_blank" rel="noopener">Abrir em nova aba</a></div>
+        <a class="tiny-btn certificate-open" target="_blank" rel="noopener">Abrir em nova aba</a>
+        <a class="tiny-btn certificate-download">Baixar comprovante</a></div>
     </dialog>`;
 }
 async function adminAct(id, acao){

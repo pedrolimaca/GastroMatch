@@ -307,9 +307,9 @@ function heartHtml(id){
   const fav = favorites.has(id) ? ' fav' : '';
   return '<button class="heart'+fav+'" onclick="toggleFav(event,\''+id+'\')"><svg viewBox="0 0 24 24"><path d="M12 21s-7-4.4-9.6-9C.6 8.7 2 5 5.6 5c2 0 3.4 1.1 4.4 2.6C11 6.1 12.4 5 14.4 5 18 5 19.4 8.7 21.6 12 19 16.6 12 21 12 21z"/></svg></button>';
 }
-function cardHtml(r){
+function cardHtml(r, showFavorite = true){
   const c = chefs[r.chef];
-  return '<div class="mcard" onclick="goTo(\'recipe\',\''+r.id+'\')" role="button" tabindex="0" onkeydown="if(event.key===\'Enter\')goTo(\'recipe\',\''+r.id+'\')"><div class="mswatch photo">'+photoHtml(r.img, r.difficulty)+heartHtml(r.id)+'</div>'+
+  return '<div class="mcard" onclick="goTo(\'recipe\',\''+r.id+'\')" role="button" tabindex="0" onkeydown="if(event.key===\'Enter\')goTo(\'recipe\',\''+r.id+'\')"><div class="mswatch photo">'+photoHtml(r.img, r.difficulty)+(showFavorite ? heartHtml(r.id) : '')+'</div>'+
     '<h4>'+r.name+'</h4><p class="mby">'+c.name+'</p>'+
     '<div class="mcard-foot">'+ratingHtml(r.rating, r.reviews)+'<span class="mprice">'+brl(r.price)+'</span></div></div>';
 }
@@ -449,7 +449,7 @@ function renderHome(){
 
     <section class="sec" style="padding-top:0">
       <div class="sec-head reveal"><h2>As mais bem avaliadas</h2><p>Uma amostra do catálogo. Veja todas as receitas com busca e filtros.</p></div>
-      <div class="card-grid">${recipes.slice().sort((x,y)=>(y.rating||0)-(x.rating||0)).slice(0,4).map(cardHtml).join('')}</div>
+      <div class="card-grid">${recipes.slice().sort((x,y)=>(y.rating||0)-(x.rating||0)).slice(0,4).map(r => cardHtml(r)).join('')}</div>
       <div class="more-row"><button class="btn-dark" onclick="openCategory('')">Ver todas as ${recipes.length} receitas <svg class="icon" style="width:15px;height:15px" viewBox="0 0 24 24"><line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/></svg></button></div>
       <p class="photo-credit">fotos ilustrativas: Wikimedia Commons</p>
     </section>
@@ -577,7 +577,7 @@ function renderRecipe(id){
   <button class="back-link" onclick="goBack()"><svg class="icon" style="width:14px;height:14px" viewBox="0 0 24 24"><line x1="19" y1="12" x2="5" y2="12"/><polyline points="12 19 5 12 12 5"/></svg> voltar</button>
   <div class="detail-layout">
     <div class="detail-main">
-      <div class="hero-photo photo">${photoHtml(r.img, r.difficulty+', '+r.time)}${heartHtml(r.id)}</div>
+      <div class="hero-photo photo">${photoHtml(r.img, r.difficulty+', '+r.time)}</div>
       <h1 class="detail-title">${r.name}</h1>
       <p class="detail-by">por <span class="link-inline" onclick="goTo('chef','${r.chef}')">${c.person}</span>, <span class="link-inline" onclick="goTo('chef','${r.chef}')">${c.name}</span>, ${c.city}</p>
       ${ratingHtml(r.rating, r.reviews+' avaliações')}
@@ -686,7 +686,7 @@ function renderChef(id){
     ? '<button class="follow-btn" disabled>Catálogo liberado</button>'
     : `<button class="follow-btn" onclick="subscribeChef('${id}')">Assinar catálogo · ${brl(API.ASSINATURA)} · simulação</button>`}
   <h2 style="font-family:'Fraunces',serif;font-size:19px;font-weight:500;margin:0 0 16px">Catálogo</h2>
-  <div class="card-grid" style="margin-bottom:70px">${catalog.map(cardHtml).join('')}</div>
+  <div class="card-grid" style="margin-bottom:70px">${catalog.map(r => cardHtml(r)).join('')}</div>
   </div>`;
 }
 

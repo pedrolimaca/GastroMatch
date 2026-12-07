@@ -86,7 +86,7 @@ function filterLineHtml(){
   </div>`;
 }
 function catalogResultsHtml(list){
-  if(list.length) return list.map(cardHtml).join('');
+  if(list.length) return list.map(recipe => cardHtml(recipe, false)).join('');
   return `<div class="empty-state"><b>Nenhuma receita encontrada</b><p>${F.q ? 'Não achamos nada para "' + esc(F.q) + '" com esses filtros.' : 'Nenhuma receita combina com esses filtros.'} Tente outro termo ou remova algum filtro.</p><button class="btn-dark" onclick="clearFilters()">Limpar filtros</button></div>`;
 }
 function resultBarHtml(n){
