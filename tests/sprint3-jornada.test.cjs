@@ -68,6 +68,9 @@ async function login(page, email, pass){
     assert.equal(await linkedinLink.getAttribute('target'),'_blank');
     console.log('PASS  Cadastro rejeita link inválido e mostra o LinkedIn informado na Curadoria.');
 
+    await row.getByText('Marcada no cadastro',{exact:true}).waitFor();
+    await row.getByText('Aguardando aprovação',{exact:true}).waitFor();
+    assert.equal(await row.getByText('APROVADO',{exact:true}).count(),0);
     await row.getByText('aprovar',{exact:true}).click();
     await row.getByText('APROVADO',{exact:true}).waitFor();
     await chef.reload({waitUntil:'domcontentloaded'});
