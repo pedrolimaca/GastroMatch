@@ -338,7 +338,7 @@ function profileLinkedInLink(value){
   return link ? `<a class="link-inline" href="${esc(link)}" target="_blank" rel="noopener noreferrer" aria-label="Abrir LinkedIn em nova aba">Abrir LinkedIn</a>` : '';
 }
 
-const pill = s => `<span class="status-pill s-${String(s).toLowerCase()}">${esc(s)}</span>`;
+const pill = (s, label = s) => `<span class="status-pill s-${String(s).toLowerCase()}">${esc(label)}</span>`;
 function paintDashboard(){
   const root = document.getElementById('dash-root'); if(!root || !D) return;
   const c = D.creator, name = (chefs[c.chefId] || {}).name || currentUser.name;
@@ -533,7 +533,7 @@ function paintAdmin(){
   clearCertificatePreview();
   const A = adminData, pend = A.creators.filter(c => c.status === 'PENDENTE').length, tabs = [['cur', 'Curadoria'], ['usr', 'Usuários'], ['tx', 'Transações']];
   let b = '';
-  if(adminTab === 'cur') b = `<div class="table-scroll"><table class="data-table"><tr><th>Criador</th><th>Tipo</th><th>Perfil profissional</th><th>Termo sanitário</th><th>Status</th><th>Ações</th></tr>${A.creators.map(c => `<tr><td>${esc(c.user.name)}<br><small>${esc(c.user.email)}</small></td><td>${esc(c.tipo)}</td>${adminQualificationCell(c)}<td>${c.termo ? 'Aceito' : 'Não'}</td><td>${pill(c.status)}</td><td class="acts">${c.status === 'PENDENTE' ? `<span class="link-inline" onclick="adminAct(${c.id},'approve')">aprovar</span><span class="link-inline" onclick="adminAct(${c.id},'reject')">rejeitar</span>` : ''}</td></tr>`).join('')}</table></div>`;
+  if(adminTab === 'cur') b = `<div class="table-scroll"><table class="data-table"><tr><th>Criador</th><th>Tipo</th><th>Perfil profissional</th><th>Declaração sanitária</th><th>Status da curadoria</th><th>Ações</th></tr>${A.creators.map(c => `<tr><td>${esc(c.user.name)}<br><small>${esc(c.user.email)}</small></td><td>${esc(c.tipo)}</td>${adminQualificationCell(c)}<td>${c.termo ? 'Marcada no cadastro' : 'Não marcada'}</td><td>${pill(c.status, c.status === 'PENDENTE' ? 'Aguardando aprovação' : c.status)}</td><td class="acts">${c.status === 'PENDENTE' ? `<span class="link-inline" onclick="adminAct(${c.id},'approve')">aprovar</span><span class="link-inline" onclick="adminAct(${c.id},'reject')">rejeitar</span>` : ''}</td></tr>`).join('')}</table></div>`;
   if(adminTab === 'usr') b = `<div class="table-scroll"><table class="data-table"><tr><th>Nome</th><th>E-mail</th><th>Perfil</th></tr>${A.users.map(u => `<tr><td>${esc(u.name)}</td><td>${esc(u.email)}</td><td>${KIND_LABEL[u.kind]}</td></tr>`).join('')}</table></div>`;
   if(adminTab === 'tx') b = A.tx.length ? `<div class="table-scroll"><table class="data-table"><tr><th>#</th><th>Data</th><th>Tipo</th><th>Valor</th><th>Status</th></tr>${A.tx.map(t => `<tr><td>${t.id}</td><td>${t.date}</td><td>${t.type}</td><td>${money(t.valor)}</td><td>${pill(t.status)}${t.status === 'APROVADA' ? '' : ` (${t.http})`}</td></tr>`).join('')}</table></div>` : '<p class="empty-note">Nenhuma transação registrada.</p>';
   root.innerHTML = `<h2 class="dash-title">Administração</h2><div class="rev-cards"><div class="rev-card"><small>criadores pendentes</small><b>${pend}</b></div><div class="rev-card"><small>usuários</small><b>${A.users.length}</b></div><div class="rev-card"><small>transações</small><b>${A.tx.length}</b></div></div>
