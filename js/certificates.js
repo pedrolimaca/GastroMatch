@@ -5,7 +5,7 @@
     ['image/png', '\x89PNG\r\n\x1a\n'],
     ['image/jpeg', '\xff\xd8\xff'],
   ];
-  const accept = signatures.map(([type]) => type).join(',');
+  const accept = '.pdf,.png,.jpg,.jpeg,' + signatures.map(([type]) => type).join(',');
   const invalid = 'Escolha um comprovante em PDF, PNG ou JPEG com até 2 MB.';
 
   function validate(body, fail){

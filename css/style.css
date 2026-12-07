@@ -712,10 +712,13 @@ html[data-theme="dark"] .danger-btn{ color:#1F1C17; }
 .certificate-cell{ min-width:155px; max-width:245px; overflow-wrap:anywhere; }
 .certificate-cell small, .certificate-cell button{ display:block; margin-top:5px; text-align:left; }
 .certificate-dialog{
-  max-width:min(440px,calc(100vw - 32px)); padding:20px; margin:auto;
+  width:min(760px,calc(100vw - 32px)); max-height:calc(100dvh - 32px); padding:20px; margin:auto;
   background:var(--paper-card); color:var(--ink); border:1px solid var(--line);
 }
 .certificate-dialog::backdrop{ background:rgba(21,19,15,.6); }
 .certificate-dialog h2{ margin:0 0 10px; font-size:19px; }
 .certificate-filename{ overflow-wrap:anywhere; margin-bottom:16px; }
+.certificate-preview{ margin-bottom:16px; }
+.certificate-preview img{ display:block; max-width:100%; max-height:60vh; margin:auto; object-fit:contain; }
+.certificate-preview iframe{ display:block; width:100%; height:60vh; border:1px solid var(--line); }
 .certificate-dialog .modal-actions{ flex-wrap:wrap; align-items:center; }
