@@ -396,7 +396,7 @@ function renderHome(){
         <div class="story-eyebrow">MISE EN PLACE</div>
         <h2>Do restaurante para a sua cozinha.</h2>
         <div class="story-steps">
-          <div class="story-step"><span class="num">1</span><div><h4>Escolha o prato</h4><p>Navegue por receitas validadas por chefs com CNPJ e formação comprovada.</p></div></div>
+          <div class="story-step"><span class="num">1</span><div><h4>Escolha o prato</h4><p>Navegue por receitas de chefs e restaurantes aprovados na curadoria.</p></div></div>
           <div class="story-step"><span class="num">2</span><div><h4>Receba os ingredientes porcionados</h4><p>O restaurante prepara e envia o kit já higienizado, na medida exata da receita.</p></div></div>
           <div class="story-step"><span class="num">3</span><div><h4>Acompanhe o chef</h4><p>Quando disponível, assista à videoaula e use o passo a passo com ficha em PDF.</p></div></div>
           <div class="story-step"><span class="num">4</span><div><h4>Finalize em casa</h4><p>Sem sobra de ingrediente, sem ida ao mercado no meio do preparo.</p></div></div>
@@ -410,7 +410,7 @@ function renderHome(){
     <section class="sec" style="padding-bottom:0" id="nearby">${nearbyHtml()}</section>
 
     <section class="sec">
-      <div class="sec-head reveal"><h2>Conheça quem está por trás do prato.</h2><p>Cada perfil passa por curadoria - só chef formado ou restaurante com CNPJ ativo entra na plataforma.</p></div>
+      <div class="sec-head reveal"><h2>Conheça quem está por trás do prato.</h2><p>Cada perfil de chef ou restaurante passa por curadoria antes de publicar.</p></div>
       <div class="chef-grid" id="chef-grid">
         ${Object.entries(chefs).map(([id,c],i)=>`
         <div class="chef-tile photo reveal reveal${(i%4)+1}" onclick="goTo('chef','${id}')">
@@ -945,19 +945,19 @@ function renderRegisterCriador(){
     <button class="back-link" onclick="goToTab('register-choice')"><svg class="icon" style="width:14px;height:14px" viewBox="0 0 24 24"><line x1="19" y1="12" x2="5" y2="12"/><polyline points="12 19 5 12 12 5"/></svg> voltar</button>
     <h1 class="auth-title">Cadastro, Chef / Restaurante</h1>
     ${localModeMessage()}
-    <p class="auth-sub">Curadoria profissional - apenas chefs com formação comprovada ou restaurantes com CNPJ ativo podem publicar conteúdo monetizado.</p>
+    <p class="auth-sub">Indique seu perfil profissional ou a página do restaurante no LinkedIn. A administração avalia o cadastro antes de liberar publicações.</p>
     <div class="field"><label>Tipo de perfil</label><select id="regTipo"><option value="chef">Chef Profissional</option><option value="restaurante">Restaurante</option></select></div>
     <div class="field"><label>Nome / Razão social</label><input id="regCName" placeholder="Ex: Osteria Torino"></div>
     <div class="field"><label>E-mail</label><input id="regCEmail" type="email" placeholder="contato@restaurante.com"></div>
     ${passwordField('regCPass', 'mín. 6 caracteres')}
     <div class="field"><label>Raio de entrega para kits (km)</label><input id="regCRadius" type="number" placeholder="5"></div>
     <div class="field">
-      <label for="regCDoc">Diploma, certificado profissional ou comprovante do restaurante</label>
-      <input type="file" id="regCDoc" accept="${Certificates.accept}" aria-describedby="regCDocHint" required>
-      <small class="hint" id="regCDocHint">PDF, PNG ou JPEG de até 2 MB.</small>
+      <label for="regCLinkedIn">Link do LinkedIn</label>
+      <input type="text" inputmode="url" id="regCLinkedIn" placeholder="linkedin.com/in/seu-perfil" aria-describedby="regCLinkedInHint" required>
+      <small class="hint" id="regCLinkedInHint">Use o link de um perfil profissional ou de uma página de empresa.</small>
     </div>
     <div class="checkbox-row"><input type="checkbox" id="regCSanit"><label for="regCSanit">Declaro ciência e aceito o Termo de Conformidade Sanitária para manipulação e transporte de ingredientes frescos.</label></div>
-    ${registrationPrivacyNotice('O GastroMatch usa seu nome ou razão social, e-mail e senha para criar a conta. O tipo de perfil e o arquivo do comprovante são usados na curadoria. O arquivo pode ser consultado por administradores. O raio cadastrado define a área de entrega simulada.')}
+    ${registrationPrivacyNotice('O GastroMatch usa seu nome ou razão social, e-mail e senha para criar a conta. A administração consulta o tipo de perfil e o link do LinkedIn durante a curadoria. O raio cadastrado define a área de entrega simulada.')}
     <div id="regCError"></div>
     <button class="auth-submit" onclick="doRegisterCriador(this)">Enviar cadastro para curadoria</button>
     <p class="auth-switch">Já tem conta? <span class="link-inline" onclick="goToTab('login')">Entrar</span></p>

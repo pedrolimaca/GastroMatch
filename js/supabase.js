@@ -1,5 +1,6 @@
 const SB = (() => {
   const SKEY = 'gm-sb-session';
+  const linkedin = typeof LinkedIn === 'undefined' ? require('./linkedin.js') : LinkedIn;
   const cfg = () => (typeof window !== 'undefined' && window.GM_SUPABASE) || {};
   const enabled = () => !!(cfg().url && cfg().key);
   const base = () => String(cfg().url).replace(/\/+$/, '');
@@ -73,9 +74,10 @@ const SB = (() => {
     const criador = b.kind === 'criador', data = { name, kind: criador ? 'criador' : 'amador' };
     if(criador){
       if(!b.termo) fail(422, 'É obrigatório aceitar as normas da Vigilância Sanitária para prosseguir.');
-      if(!b.doc) fail(422, 'Envie um Diploma válido ou Alvará/CNPJ para a curadoria profissional.');
+      const doc = linkedin.normalize(b.doc);
+      if(!doc) fail(422, linkedin.invalid);
       const r = Number(b.raio); if(!(r >= 1 && r <= 15)) fail(422, 'O raio de entrega deve ficar entre 1 e 15 km.');
-      Object.assign(data, { tipo: b.tipo || 'chef', doc: String(b.doc), raio: r, termo: true });
+      Object.assign(data, { tipo: b.tipo || 'chef', doc, raio: r, termo: true });
     }
     const r = await auth('/signup', { email, password: b.password, data });
     if(!r.ok){
@@ -86,8 +88,7 @@ const SB = (() => {
       if(r.status === 429 || /rate limit/i.test(code + msg)) fail(429, 'Muitas tentativas. Aguarde alguns minutos e tente de novo.');
       fail(r.status || 500, msg || 'Não foi possível criar a conta.');
     }
-    if(!r.j.access_token) fail(422, 'Conta criada! Enviamos um e-mail de confirmação: confirme e depois entre.' +
-      (criador ? ' Depois, envie o comprovante em Meu painel.' : ''));
+    if(!r.j.access_token) fail(422, 'Conta criada! Enviamos um e-mail de confirmação: confirme e depois entre.');
     adoptSession(r.j);
     const me = await rpc('gm_me');
     return { user: me.user };

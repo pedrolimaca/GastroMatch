@@ -122,23 +122,6 @@ async function doRegisterAmador(){
   try{ await API.post('/auth/register', { name, email, password, kind:'amador' }); await loadSession(); showToast('Conta criada. Bem-vindo(a), ' + name.split(' ')[0] + '.'); afterAuth(); }
   catch(e){ box.innerHTML = fmtErr(e); }
 }
-async function readCertificate(file){
-  if(!file || !file.size || file.size > Certificates.limit){
-    throw new Error(Certificates.invalid);
-  }
-  const content = await new Promise((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onload = () => resolve(reader.result.split(',')[1]);
-    reader.onerror = () => reject(new Error('Não foi possível ler o comprovante. Selecione o arquivo novamente.'));
-    reader.readAsDataURL(file);
-  });
-  return Certificates.validate({ name:file.name, content }, (status, message) => { throw new Error(message); });
-}
-
-function sendCertificate({ name, content }){
-  return API.post('/creator/document', { name, content });
-}
-
 async function doRegisterCriador(button){
   const g = id => document.getElementById(id), box = g('regCError');
   const name = g('regCName').value.trim(), email = g('regCEmail').value.trim(), password = g('regCPass').value;
@@ -146,17 +129,12 @@ async function doRegisterCriador(button){
   button.disabled = true;
   box.replaceChildren();
   try{
-    const profile = { name, email, password, kind:'criador', tipo:g('regTipo').value, raio:g('regCRadius').value || 5, termo:g('regCSanit').checked };
-    const file = await readCertificate(g('regCDoc').files[0]);
-    if(!box.isConnected) return;
-    await API.post('/auth/register', { ...profile, doc:file.name });
-    let uploadError = '';
-    try{ await sendCertificate(file); }catch(e){ uploadError = e.message; }
+    const profile = { name, email, password, kind:'criador', tipo:g('regTipo').value, raio:g('regCRadius').value || 5,
+      termo:g('regCSanit').checked, doc:g('regCLinkedIn').value };
+    await API.post('/auth/register', profile);
     await loadSession();
     goToTab('dashboard');
-    showToast(uploadError
-      ? 'Conta criada. Falha no envio do comprovante: ' + uploadError + ' Tente novamente em Meu painel.'
-      : 'Cadastro e comprovante enviados para a curadoria.');
+    showToast('Cadastro enviado para a curadoria.');
   }catch(e){ box.innerHTML = fmtErr(e); }
   finally{ button.disabled = false; }
 }
@@ -355,32 +333,9 @@ async function loadDashboard(){
   currentUser.creator = D.creator; ensureChef(D.creator.chefId, currentUser.name, D.creator.raio);
   window.draftRecipes = D.recipes.map(recipe => toFrontRecipe(recipe)); paintDashboard();
 }
-function certificateForm(){
-  return `<section class="profile-card certificate-form">
-    <h3>Comprovante de qualificação</h3>
-    <p class="pc-sub">Envie ou substitua o certificado profissional, diploma ou comprovante do restaurante. PDF, PNG ou JPEG de até 2 MB.</p>
-    ${API.mode() === 'local' ? '<p class="pc-sub">Use um arquivo fictício. Neste modo, ele fica no navegador.</p>' : ''}
-    <div class="field"><label for="chefCertificate">Arquivo do comprovante</label>
-      <input id="chefCertificate" type="file" accept="${Certificates.accept}"></div>
-    <button type="button" class="tiny-btn" onclick="updateCertificate(this)">Enviar comprovante</button>
-    <p class="certificate-status" role="status"></p>
-  </section>`;
-}
-
-async function updateCertificate(button){
-  const form = button.closest('.certificate-form');
-  const status = form.querySelector('[role="status"]');
-  button.disabled = true;
-  status.textContent = 'Enviando comprovante…';
-  try{
-    const file = await readCertificate(form.querySelector('input').files[0]);
-    await sendCertificate(file);
-    if(!form.isConnected) return;
-    await loadDashboard();
-    const refreshed = document.querySelector('.certificate-form [role="status"]');
-    if(refreshed) refreshed.textContent = 'Comprovante enviado para a curadoria.';
-  }catch(e){ status.textContent = e.message; }
-  finally{ button.disabled = false; }
+function profileLinkedInLink(value){
+  const link = LinkedIn.normalize(value);
+  return link ? `<a class="link-inline" href="${esc(link)}" target="_blank" rel="noopener noreferrer" aria-label="Abrir LinkedIn em nova aba">Abrir LinkedIn</a>` : '';
 }
 
 const pill = s => `<span class="status-pill s-${String(s).toLowerCase()}">${esc(s)}</span>`;
@@ -389,13 +344,13 @@ function paintDashboard(){
   const c = D.creator, name = (chefs[c.chefId] || {}).name || currentUser.name;
   let h = `<h2 class="dash-title">${esc(name)}, painel do criador</h2><p class="dash-sub">${esc(currentUser.email)} ${pill(c.status === 'PENDENTE' ? 'PENDENTE DE VALIDAÇÃO' : c.status)} <small>${API.mode() === 'local' ? 'dados salvos no navegador' : 'dados no banco de dados'}</small></p>`;
   if(c.status !== 'APROVADO'){
-    h += `<div class="alert-box">${c.status === 'PENDENTE' ? 'Seu cadastro está em análise pela curadoria. Publicar receitas e cadastrar kits será liberado após a aprovação.' : 'Seu cadastro foi rejeitado pela curadoria. Você pode enviar um novo comprovante pelo painel.'}</div>
-      <div class="rev-cards"><div class="rev-card"><small>nome do comprovante</small><b style="font-size:15px">${esc(c.doc)}</b></div><div class="rev-card"><small>termo sanitário</small><b style="font-size:15px">${c.termo ? 'Aceito' : 'Pendente'}</b></div><div class="rev-card"><small>raio de entrega</small><b>${c.raio} km</b></div></div>`;
-    root.innerHTML = h + certificateForm(); return;
+    h += `<div class="alert-box">${c.status === 'PENDENTE' ? 'Seu cadastro está em análise pela curadoria. Publicar receitas e cadastrar kits será liberado após a aprovação.' : 'Seu cadastro foi rejeitado pela curadoria.'}</div>
+      <div class="rev-cards"><div class="rev-card"><small>LinkedIn</small><b style="font-size:15px">${profileLinkedInLink(c.doc) || 'Sem perfil vinculado'}</b></div><div class="rev-card"><small>termo sanitário</small><b style="font-size:15px">${c.termo ? 'Aceito' : 'Pendente'}</b></div><div class="rev-card"><small>raio de entrega</small><b>${c.raio} km</b></div></div>`;
+    root.innerHTML = h; return;
   }
   const tabs = [['visao', 'Visão geral'], ['rec', 'Receitas'], ['ped', 'Pedidos de kit'], ['com', 'Comunidade'], ['ent', 'Entrega']];
   h += `<div class="tabs-bar">${tabs.map(t => `<span class="${dashTab === t[0] ? 'on' : ''}" onclick="dashTab='${t[0]}';paintDashboard()">${t[1]}</span>`).join('')}</div>` + dashTabHtml();
-  root.innerHTML = h + (dashTab === 'visao' ? certificateForm() : '');
+  root.innerHTML = h;
 }
 function dashTabHtml(){
   const c = D.creator, base = recipes.filter(r => r.chef === c.chefId && !r.custom), tx = D.tx, rev = tx.reduce((a, t) => a + t.valor, 0);
@@ -565,10 +520,12 @@ async function viewCertificate(button, id){
   }catch(e){ status.textContent = e.message; }
   finally{ button.disabled = false; }
 }
-function adminCertificateCell(creator){
-  return `<td class="certificate-cell"><span>${esc(creator.doc || 'Sem comprovante')}</span>
+function adminQualificationCell(creator){
+  const linkedin = profileLinkedInLink(creator.doc);
+  if(linkedin) return `<td class="certificate-cell">${linkedin}</td>`;
+  return `<td class="certificate-cell"><span>${esc(creator.doc || 'Sem perfil vinculado')}</span>
     ${creator.hasDocument ? `<button class="link-inline" type="button" onclick="viewCertificate(this,${creator.id})">Ver certificado</button><small role="status"></small>`
-      : creator.doc ? '<small>Só o nome foi registrado. Solicite o reenvio.</small>' : ''}
+      : creator.doc ? '<small>Cadastro antigo sem link do LinkedIn.</small>' : ''}
     </td>`;
 }
 function paintAdmin(){
@@ -576,7 +533,7 @@ function paintAdmin(){
   clearCertificatePreview();
   const A = adminData, pend = A.creators.filter(c => c.status === 'PENDENTE').length, tabs = [['cur', 'Curadoria'], ['usr', 'Usuários'], ['tx', 'Transações']];
   let b = '';
-  if(adminTab === 'cur') b = `<div class="table-scroll"><table class="data-table"><tr><th>Criador</th><th>Tipo</th><th>Documento</th><th>Termo sanitário</th><th>Status</th><th>Ações</th></tr>${A.creators.map(c => `<tr><td>${esc(c.user.name)}<br><small>${esc(c.user.email)}</small></td><td>${esc(c.tipo)}</td>${adminCertificateCell(c)}<td>${c.termo ? 'Aceito' : 'Não'}</td><td>${pill(c.status)}</td><td class="acts">${c.status === 'PENDENTE' ? `<span class="link-inline" onclick="adminAct(${c.id},'approve')">aprovar</span><span class="link-inline" onclick="adminAct(${c.id},'reject')">rejeitar</span>` : ''}</td></tr>`).join('')}</table></div>`;
+  if(adminTab === 'cur') b = `<div class="table-scroll"><table class="data-table"><tr><th>Criador</th><th>Tipo</th><th>Perfil profissional</th><th>Termo sanitário</th><th>Status</th><th>Ações</th></tr>${A.creators.map(c => `<tr><td>${esc(c.user.name)}<br><small>${esc(c.user.email)}</small></td><td>${esc(c.tipo)}</td>${adminQualificationCell(c)}<td>${c.termo ? 'Aceito' : 'Não'}</td><td>${pill(c.status)}</td><td class="acts">${c.status === 'PENDENTE' ? `<span class="link-inline" onclick="adminAct(${c.id},'approve')">aprovar</span><span class="link-inline" onclick="adminAct(${c.id},'reject')">rejeitar</span>` : ''}</td></tr>`).join('')}</table></div>`;
   if(adminTab === 'usr') b = `<div class="table-scroll"><table class="data-table"><tr><th>Nome</th><th>E-mail</th><th>Perfil</th></tr>${A.users.map(u => `<tr><td>${esc(u.name)}</td><td>${esc(u.email)}</td><td>${KIND_LABEL[u.kind]}</td></tr>`).join('')}</table></div>`;
   if(adminTab === 'tx') b = A.tx.length ? `<div class="table-scroll"><table class="data-table"><tr><th>#</th><th>Data</th><th>Tipo</th><th>Valor</th><th>Status</th></tr>${A.tx.map(t => `<tr><td>${t.id}</td><td>${t.date}</td><td>${t.type}</td><td>${money(t.valor)}</td><td>${pill(t.status)}${t.status === 'APROVADA' ? '' : ` (${t.http})`}</td></tr>`).join('')}</table></div>` : '<p class="empty-note">Nenhuma transação registrada.</p>';
   root.innerHTML = `<h2 class="dash-title">Administração</h2><div class="rev-cards"><div class="rev-card"><small>criadores pendentes</small><b>${pend}</b></div><div class="rev-card"><small>usuários</small><b>${A.users.length}</b></div><div class="rev-card"><small>transações</small><b>${A.tx.length}</b></div></div>

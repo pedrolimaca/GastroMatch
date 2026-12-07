@@ -39,10 +39,6 @@ async function login(page, email, pass){
     return page;
   }
   try{
-    const fixture = await browser.newPage();
-    await fixture.setContent('<p>Comprovante fictício de qualificação</p>');
-    const certificatePdf = await fixture.pdf();
-    await fixture.close();
     const chef = await newPage();
     await open(chef,'register-criador');
     await chef.locator('#regTipo').selectOption('restaurante');
@@ -50,8 +46,12 @@ async function login(page, email, pass){
     await chef.locator('#regCEmail').fill(restaurantEmail);
     await chef.locator('#regCPass').fill(password);
     await chef.locator('#regCRadius').fill('5');
-    await chef.locator('#regCDoc').setInputFiles({name:'comprovante-ficticio.pdf',mimeType:'application/pdf',buffer:certificatePdf});
+    const linkedinField = chef.getByLabel('Link do LinkedIn');
+    await linkedinField.fill('https://linkedin.com.example.org/in/falso/');
     await chef.locator('#regCSanit').check();
+    await chef.getByRole('button',{name:'Enviar cadastro para curadoria'}).click();
+    await chef.locator('#regCError').getByText(/link de um perfil/).waitFor();
+    await linkedinField.fill('br.linkedin.com/company/quintal-do-vale-teste/?trk=teste');
     await chef.getByRole('button',{name:'Enviar cadastro para curadoria'}).click();
     await chef.getByText('PENDENTE DE VALIDAÇÃO',{exact:true}).waitFor();
     assert.equal(await chef.getByRole('button',{name:'Nova receita'}).count(),0);
@@ -62,26 +62,11 @@ async function login(page, email, pass){
     await admin.getByRole('button',{name:'Ir para o login'}).click();
     await login(admin,'admin@gastromatch.com','admin123');
     const row = admin.locator('#admin-root tr').filter({hasText:restaurantEmail});
-    const preview = admin.getByRole('dialog',{name:'Comprovante da curadoria'});
-    await row.getByRole('button',{name:'Ver certificado'}).click();
-    await preview.locator('iframe[title="Prévia do comprovante em PDF"]').waitFor();
-    const pendingDownload = admin.waitForEvent('download');
-    await preview.getByRole('link',{name:'Baixar comprovante'}).click();
-    const download = await pendingDownload;
-    assert.equal(download.suggestedFilename(),'comprovante-ficticio.pdf');
-    assert.deepEqual(fs.readFileSync(await download.path()),certificatePdf);
-    await preview.getByRole('button',{name:'Fechar'}).click();
-
-    const certificateImage = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jP1sAAAAASUVORK5CYII=','base64');
-    await chef.locator('#chefCertificate').setInputFiles({name:'comprovante-ficticio.png',mimeType:'application/octet-stream',buffer:certificateImage});
-    await chef.getByRole('button',{name:'Enviar comprovante',exact:true}).click();
-    await chef.getByText('Comprovante enviado para a curadoria.',{exact:true}).waitFor();
-    await admin.reload({waitUntil:'domcontentloaded'});
-    await row.getByRole('button',{name:'Ver certificado'}).click();
-    await preview.locator('img').waitFor();
-    await admin.waitForFunction(() => document.querySelector('#certificateDialog img')?.naturalWidth === 1);
-    await preview.getByRole('button',{name:'Fechar'}).click();
-    console.log('PASS  Curadoria mostra o PDF e a imagem enviados pelo criador e permite baixar o PDF original.');
+    const linkedinLink = row.getByRole('link',{name:'Abrir LinkedIn em nova aba'});
+    await linkedinLink.waitFor();
+    assert.equal(await linkedinLink.getAttribute('href'),'https://www.linkedin.com/company/quintal-do-vale-teste/');
+    assert.equal(await linkedinLink.getAttribute('target'),'_blank');
+    console.log('PASS  Cadastro rejeita link inválido e mostra o LinkedIn informado na Curadoria.');
 
     await row.getByText('aprovar',{exact:true}).click();
     await row.getByText('APROVADO',{exact:true}).waitFor();

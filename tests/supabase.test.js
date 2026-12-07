@@ -41,14 +41,14 @@ const rej = async (p, status, frag) => { try{ await p; }catch(e){ assert.strictE
     assert.strictEqual(calls[1].headers.Authorization, 'Bearer JWT1');
   });
 
-  await t('cadastro de criador exige termo, documento e raio 1 a 15; manda tudo nos metadados', async () => {
-    await rej(SB.request('POST', '/auth/register', { name: 'Chef Teste', email: 'c@d.com', password: '123456', kind: 'criador', doc: 'x.pdf', raio: 5 }), 422, 'Vigilância');
-    await rej(SB.request('POST', '/auth/register', { name: 'Chef Teste', email: 'c@d.com', password: '123456', kind: 'criador', termo: true, raio: 5 }), 422, 'Diploma');
-    await rej(SB.request('POST', '/auth/register', { name: 'Chef Teste', email: 'c@d.com', password: '123456', kind: 'criador', termo: true, doc: 'x.pdf', raio: 40 }), 422, 'raio');
+  await t('cadastro de criador exige termo, LinkedIn e raio 1 a 15; manda tudo nos metadados', async () => {
+    await rej(SB.request('POST', '/auth/register', { name: 'Chef Teste', email: 'c@d.com', password: '123456', kind: 'criador', doc: 'https://www.linkedin.com/in/chef-teste/', raio: 5 }), 422, 'Vigilância');
+    await rej(SB.request('POST', '/auth/register', { name: 'Chef Teste', email: 'c@d.com', password: '123456', kind: 'criador', termo: true, raio: 5 }), 422, 'LinkedIn');
+    await rej(SB.request('POST', '/auth/register', { name: 'Chef Teste', email: 'c@d.com', password: '123456', kind: 'criador', termo: true, doc: 'https://www.linkedin.com/in/chef-teste/', raio: 40 }), 422, 'raio');
     calls = [];
     handler = u => u.includes('/signup') ? { status: 200, json: session() } : { status: 200, json: { user: { kind: 'criador' } } };
-    await SB.request('POST', '/auth/register', { name: 'Chef Teste', email: 'c@d.com', password: '123456', kind: 'criador', termo: true, doc: 'cnpj.pdf', raio: '7', tipo: 'restaurante' });
-    assert.deepStrictEqual(calls[0].body.data, { name: 'Chef Teste', kind: 'criador', tipo: 'restaurante', doc: 'cnpj.pdf', raio: 7, termo: true });
+    await SB.request('POST', '/auth/register', { name: 'Chef Teste', email: 'c@d.com', password: '123456', kind: 'criador', termo: true, doc: 'br.linkedin.com/company/restaurante-teste/?trk=qa', raio: '7', tipo: 'restaurante' });
+    assert.deepStrictEqual(calls[0].body.data, { name: 'Chef Teste', kind: 'criador', tipo: 'restaurante', doc: 'https://www.linkedin.com/company/restaurante-teste/', raio: 7, termo: true });
   });
 
   await t('cadastro: e-mail repetido vira 409; confirmação de e-mail ligada avisa o usuário', async () => {

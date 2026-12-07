@@ -57,15 +57,11 @@ Depois da aprovação, consulte **Perfil → Pedidos de kit**. O pedido inicia e
 
 ## Chef ou restaurante
 
-### 1. Cadastrar o perfil e enviar o comprovante
+### 1. Cadastrar o perfil com LinkedIn
 
-Em **Criar conta → Chef / Restaurante**, escolha o tipo de perfil, preencha os dados e indique um raio de entrega de **1 a 15 km**. Anexe um diploma, certificado ou comprovante compatível em **PDF, PNG ou JPEG, até 2 MB**. Use arquivo fictício na demonstração. Marque o termo sanitário e envie o cadastro para a curadoria.
+Em **Criar conta → Chef / Restaurante**, escolha o tipo de perfil, preencha os dados e indique um raio de entrega de **1 a 15 km**. Cole o endereço do seu perfil profissional ou da página do restaurante no LinkedIn, marque o termo sanitário e envie o cadastro para a curadoria.
 
-Enquanto o perfil estiver **Pendente de validação**, a publicação de receitas permanece bloqueada. Se o arquivo não foi enviado durante o cadastro, ou se o perfil antigo tem apenas o nome do arquivo, use **Meu painel → Comprovante de qualificação** para enviar. Se tiver recebido um e-mail de confirmação, confirme a conta e entre antes de fazer o envio.
-
-![Formulário de cadastro de restaurante com campo de comprovante](imagens-manual/08-cadastro-criador.webp)
-
-![Painel do criador pendente com opção de reenviar o comprovante](imagens-manual/01-restaurante-pendente.webp)
+Enquanto o perfil estiver **Pendente de validação**, a publicação de receitas permanece bloqueada. O link enviado já fica disponível para a equipe de curadoria. Se receber um e-mail de confirmação, confirme a conta para entrar.
 
 Para testar com um perfil já aprovado, entre na demonstração pelo atalho **Restaurante Quintal do Vale**. O cardápio inicial inclui três receitas fictícias. [Abrir o login de demonstração](https://gastro-match.vercel.app/?demo=1#login)
 
@@ -91,18 +87,14 @@ Para testar com um perfil já aprovado, entre na demonstração pelo atalho **Re
 
 ## Curadoria administrativa
 
-Com uma conta administrativa, abra **Administração → Curadoria**. Localize o perfil pendente e selecione **Ver certificado → Abrir em nova aba**. Confira o comprovante, o termo e o perfil antes de aprovar ou rejeitar. O arquivo é restrito à administração pela aplicação. Se a linha mostrar só o nome, solicite o reenvio ao criador.
-
-A captura abaixo foi feita com SQLite e comprovante fictício. Para usar o recurso no projeto Supabase, o responsável pelo banco precisa aplicar a versão atual de `server/supabase.sql`. [Implantação e homologação](MANUAL.md#publicar-e-homologar-com-vercel-e-supabase)
-
-![Janela de comprovante privado aberta na curadoria](imagens-manual/09-curadoria-certificado.webp)
+Com uma conta administrativa, abra **Administração → Curadoria**. Localize o perfil pendente e clique em **Abrir LinkedIn**, na coluna **Perfil profissional**. Revise o perfil e o aceite do termo antes de aprovar ou rejeitar. Cadastros anteriores à mudança podem exibir o nome do comprovante registrado na época.
 
 ## Problemas comuns
 
 | Sintoma | Como continuar |
 |---|---|
 | Receita ou aula bloqueada | Entre como cozinheiro e confira a compra ou assinatura. Na aula de terceiros, use o link do provedor se o player não carregar. |
-| Chef sem opção de publicar | Confira se o perfil está aprovado. Se a administração ainda não recebeu o arquivo, envie-o em **Comprovante de qualificação**. |
+| Chef sem opção de publicar | Confira se o perfil está aprovado em **Meu painel**. |
 | CEP ou número sem coordenadas | Tente um CEP de rua, consulte somente pelo CEP ou autorize a posição do aparelho na busca. Para o kit, a retirada continua disponível. |
 | As contas de teste não aparecem | Abra o site com `?demo=1` ou use o servidor local conforme o manual de instalação. |
 | O administrador não encontra um cadastro da demonstração | No modo de demonstração, use a mesma origem e o mesmo perfil de navegador para alternar as contas. No servidor local, as contas compartilham o SQLite. |

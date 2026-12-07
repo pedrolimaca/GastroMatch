@@ -1,7 +1,7 @@
 const fs = require('fs'), assert = require('assert');
 const store = {}; const localStorage = { getItem:k => (k in store ? store[k] : null), setItem:(k, v) => { store[k] = String(v); }, removeItem:k => { delete store[k]; } };
 const GEO = require('../js/geo.js'), URL_API = process.env.API_URL || null;
-const API = new Function('localStorage', 'crypto', 'GEO', 'Checkout', 'LinksVideo', 'Community', 'Certificates', 'window', fs.readFileSync(__dirname + '/../js/api.js', 'utf8') + ';return API;')(localStorage, require('crypto').webcrypto, GEO, require('../js/checkout.js'), require('../js/video.js'), require('../js/community.js'), require('../js/certificates.js'), { GM_API_BASE: URL_API });
+const API = new Function('localStorage', 'crypto', 'GEO', 'Checkout', 'LinksVideo', 'Community', 'Certificates', 'LinkedIn', 'window', fs.readFileSync(__dirname + '/../js/api.js', 'utf8') + ';return API;')(localStorage, require('crypto').webcrypto, GEO, require('../js/checkout.js'), require('../js/video.js'), require('../js/community.js'), require('../js/certificates.js'), require('../js/linkedin.js'), { GM_API_BASE: URL_API });
 console.log('Modo de teste: ' + (URL_API ? 'servidor com banco de dados (' + URL_API + ')' : 'local (localStorage)'));
 let ok = 0, bad = 0, CH = '';
 async function t(nome, fn){ try{ await fn(); ok++; console.log('PASS  ' + nome); }catch(e){ bad++; console.log('FAIL  ' + nome + ' -> ' + e.message); } }
@@ -20,10 +20,10 @@ const RUN = Date.now(); const em = n => n + RUN + '@x.com';
     await err(API.post('/auth/register', { name:'Joana Lima', email:em('joana'), password:'123456' }), 409);
   });
   await t('login com senha errada retorna 401', async () => { await err(login(em('joana'), 'errada'), 401, 'incorretos'); });
-  await t('RN03 cadastro de criador exige termo sanitário', async () => { await err(API.post('/auth/register', { name:'Chef Novo', email:em('novo'), password:'123456', kind:'criador', doc:'d.pdf', raio:5, termo:false }), 422, 'Vigilância Sanitária'); });
-  await t('RN01 cadastro de criador exige documento', async () => { await err(API.post('/auth/register', { name:'Chef Novo', email:em('novo'), password:'123456', kind:'criador', raio:5, termo:true }), 422, 'Diploma'); });
+  await t('RN03 cadastro de criador exige termo sanitário', async () => { await err(API.post('/auth/register', { name:'Chef Novo', email:em('novo'), password:'123456', kind:'criador', doc:'https://www.linkedin.com/in/chef-teste/', raio:5, termo:false }), 422, 'Vigilância Sanitária'); });
+  await t('RN01 cadastro de criador exige perfil no LinkedIn', async () => { await err(API.post('/auth/register', { name:'Chef Novo', email:em('novo'), password:'123456', kind:'criador', raio:5, termo:true }), 422, 'LinkedIn'); });
   await t('RF01 criador novo fica PENDENTE e não publica receita (403)', async () => {
-    await API.post('/auth/register', { name:'Chef Novo', email:em('novo'), password:'123456', kind:'criador', tipo:'chef', doc:'diploma.pdf', raio:6, termo:true });
+    await API.post('/auth/register', { name:'Chef Novo', email:em('novo'), password:'123456', kind:'criador', tipo:'chef', doc:'https://www.linkedin.com/in/chef-teste/', raio:6, termo:true });
     const d = await API.get('/dashboard'); CH = d.creator.chefId; assert.strictEqual(d.creator.status, 'PENDENTE');
     await err(API.post('/recipes', { name:'Risoto', price:20, minutes:30 }), 403, 'aprovado');
   });
@@ -186,7 +186,7 @@ const RUN = Date.now(); const em = n => n + RUN + '@x.com';
   });
   await t('Privacidade: criador que exclui a conta leva receitas, assinaturas e respostas; administrador não exclui a própria', async () => {
     const ec = em('delchef'), eb = em('delbuyer');
-    await API.post('/auth/register', { name:'Chef Saindo', email:ec, password:'123456', kind:'criador', tipo:'chef', doc:'d.pdf', raio:5, termo:true });
+    await API.post('/auth/register', { name:'Chef Saindo', email:ec, password:'123456', kind:'criador', tipo:'chef', doc:'https://www.linkedin.com/in/chef-teste/', raio:5, termo:true });
     const ch = (await API.get('/dashboard')).creator.chefId;
     await login('admin@gastromatch.com', 'admin123');
     await API.post('/admin/creators/' + (await API.get('/admin/overview')).creators.find(x => x.user.email === ec).id + '/approve');

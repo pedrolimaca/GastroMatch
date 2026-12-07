@@ -5,6 +5,7 @@ const Checkout = require('../js/checkout.js');
 const LinksVideo = require('../js/video.js');
 const Community = require('../js/community.js');
 const Certificates = require('../js/certificates.js');
+const LinkedIn = require('../js/linkedin.js');
 
 const ROOT = path.join(__dirname, '..');
 const PORT = process.env.PORT || 3000;
@@ -106,14 +107,15 @@ route('POST', '/auth/register', b => {
   if(String(b.password || '').length < 6) fail(422, 'A senha deve ter ao menos 6 caracteres.');
   if(one('SELECT id FROM usuario WHERE email = ?', email)) fail(409, 'Este e-mail já está cadastrado. Entre na sua conta.');
   const criador = b.kind === 'criador';
+  const doc = criador ? LinkedIn.normalize(b.doc) : null;
   if(criador){
     if(!b.termo) fail(422, 'É obrigatório aceitar as normas da Vigilância Sanitária para prosseguir.');
-    if(!b.doc) fail(422, 'Envie um Diploma válido ou Alvará/CNPJ para a curadoria profissional.');
+    if(!doc) fail(422, LinkedIn.invalid);
     const r = Number(b.raio); if(!(r >= 1 && r <= 15)) fail(422, 'O raio de entrega deve ficar entre 1 e 15 km.');
   }
   const id = tx(() => {
     const uid = Number(run('INSERT INTO usuario (nome,email,senha_hash,perfil) VALUES (?,?,?,?)', name, email, hashPass(b.password), criador ? 'criador' : 'amador').lastInsertRowid);
-    if(criador) run('INSERT INTO criador_conteudo (id_usuario,chef_id,nome_publico,tipo_perfil,documento_path,status_validacao,termo_sanitario_aceito,raio_entrega_km) VALUES (?,?,?,?,?,?,1,?)', uid, 'u' + uid, name, b.tipo || 'chef', b.doc, 'PENDENTE', Number(b.raio));
+    if(criador) run('INSERT INTO criador_conteudo (id_usuario,chef_id,nome_publico,tipo_perfil,documento_path,status_validacao,termo_sanitario_aceito,raio_entrega_km) VALUES (?,?,?,?,?,?,1,?)', uid, 'u' + uid, name, b.tipo || 'chef', doc, 'PENDENTE', Number(b.raio));
     return uid;
   });
   return { token: sign(id), user: mUser(one('SELECT * FROM usuario WHERE id = ?', id)) };
