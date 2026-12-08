@@ -54,6 +54,18 @@ async function login(page, email, pass){
     await linkedinField.fill('br.linkedin.com/company/quintal-do-vale-teste/?trk=teste');
     await chef.getByRole('button',{name:'Enviar cadastro para curadoria'}).click();
     await chef.getByText('PENDENTE DE VALIDAÇÃO',{exact:true}).waitFor();
+    await chef.route('https://brasilapi.com.br/api/cep/v2/12020050', route => route.fulfill({json:{
+      street:'Rua Duque de Caxias',city:'Taubaté',state:'SP',
+      location:{coordinates:{latitude:'-23.02639',longitude:'-45.55528'}}
+    }}));
+    await chef.route('https://photon.komoot.io/structured?*', route => route.fulfill({json:{features:[{
+      properties:{street:'Rua Duque de Caxias',city:'Taubaté',housenumber:'100',postcode:'12020-050'},
+      geometry:{coordinates:[-45.55528,-23.02639]}
+    }]}}));
+    await chef.getByLabel('CEP do restaurante').fill('12020-050');
+    await chef.getByLabel('Número do imóvel').fill('100');
+    await chef.getByRole('button',{name:'Salvar endereço'}).click();
+    await chef.getByText(/Endereço salvo: Rua Duque de Caxias, 100/).waitFor();
     assert.equal(await chef.getByRole('button',{name:'Nova receita'}).count(),0);
     await save(chef,'01-restaurante-pendente.png');
 
@@ -75,6 +87,9 @@ async function login(page, email, pass){
     await row.getByText('APROVADO',{exact:true}).waitFor();
     await chef.reload({waitUntil:'domcontentloaded'});
     await chef.getByText('APROVADO',{exact:true}).waitFor();
+    await chef.locator('#dash-root .tabs-bar').getByText('Entrega',{exact:true}).click();
+    assert.equal(await chef.getByLabel('CEP do restaurante').inputValue(),'12020050');
+    assert.equal(await chef.getByLabel('Número do imóvel').inputValue(),'100');
     console.log('PASS  Restaurante cadastrado com dados fictícios, bloqueado enquanto pendente e aprovado pelo administrador.');
 
     const ids = [];
@@ -169,6 +184,13 @@ async function login(page, email, pass){
     await open(buyer,'recipe/'+ids[2]);
     await buyer.locator('.unlocked-recipe-body').waitFor();
     await open(buyer,'checkout/'+ids[0]);
+    await buyer.route('https://brasilapi.com.br/api/cep/v2/12020050', route => route.fulfill({json:{
+      street:'Rua Duque de Caxias',city:'Taubaté',state:'SP',
+      location:{coordinates:{latitude:'-23.02639',longitude:'-45.55528'}}
+    }}));
+    await buyer.getByLabel('CEP de entrega').fill('12020-050');
+    await buyer.getByRole('button',{name:'Verificar raio'}).click();
+    await buyer.locator('#geoResult').getByText(/0,0 km em linha reta · dentro do raio/).waitFor();
     await buyer.locator('[data-pickup]').click();
     await buyer.locator('#terms').check();
     await buyer.locator('#kitBuyBtn').click();

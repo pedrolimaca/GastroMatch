@@ -61,7 +61,7 @@
       if(!['entrega', 'retirada'].includes(b.entrega)) fail(422, 'Escolha entrega ou retirada.');
       if(b.entrega === 'entrega'){
         if(!/^\d{5}-?\d{3}$/.test(String(b.cep || ''))) fail(422, 'Informe um CEP válido.');
-        const distance = distanceKm(b.origin, chefId);
+        const distance = distanceKm(b.origin, chefId, creator.address?.coords);
         if(distance === null) fail(422, 'Não foi possível validar o endereço. Escolha retirada ou verifique o CEP.');
         if(distance > creator.raio) fail(422, 'Endereço fora do raio de entrega. Escolha retirar no estabelecimento.');
       }

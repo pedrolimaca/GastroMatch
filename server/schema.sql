@@ -15,7 +15,8 @@ CREATE TABLE IF NOT EXISTS criador_conteudo (
   documento_path TEXT,
   status_validacao TEXT NOT NULL DEFAULT 'PENDENTE' CHECK (status_validacao IN ('PENDENTE','APROVADO','REJEITADO')),
   termo_sanitario_aceito INTEGER NOT NULL DEFAULT 0,
-  raio_entrega_km REAL NOT NULL DEFAULT 5 CHECK (raio_entrega_km BETWEEN 1 AND 15)
+  raio_entrega_km REAL NOT NULL DEFAULT 5 CHECK (raio_entrega_km BETWEEN 1 AND 15),
+  endereco TEXT
 );
 CREATE TABLE IF NOT EXISTS comprovante_criador (
   id_criador INTEGER PRIMARY KEY REFERENCES criador_conteudo(id) ON DELETE CASCADE,

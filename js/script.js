@@ -579,7 +579,7 @@ function renderRecipe(id){
     <div class="detail-main">
       <div class="hero-photo photo">${photoHtml(r.img, r.difficulty+', '+r.time)}</div>
       <h1 class="detail-title">${r.name}</h1>
-      <p class="detail-by">por <span class="link-inline" onclick="goTo('chef','${r.chef}')">${c.person}</span>, <span class="link-inline" onclick="goTo('chef','${r.chef}')">${c.name}</span>, ${c.city}</p>
+      <p class="detail-by">por <span class="link-inline" onclick="goTo('chef','${r.chef}')">${c.person}</span>, <span class="link-inline" onclick="goTo('chef','${r.chef}')">${c.name}</span>, ${c.addressCity ? esc(c.addressCity) : c.city}</p>
       ${ratingHtml(r.rating, r.reviews+' avaliações')}
       <div class="meta-strip" style="margin-top:16px">
         <div><b>${r.time}</b><small>preparo</small></div>
@@ -678,7 +678,7 @@ function renderChef(id){
   return `<div class="wrap" style="padding-top:120px">
   <button class="back-link" onclick="goBack()"><svg class="icon" style="width:14px;height:14px" viewBox="0 0 24 24"><line x1="19" y1="12" x2="5" y2="12"/><polyline points="12 19 5 12 12 5"/></svg> voltar</button>
   <div class="cover photo">${photoHtml(c.cover)}</div>
-  <div class="chef-head"><div class="avatar">${c.initial}</div><div><p class="chef-name">${c.name}</p><div class="verified">${id === Demo.restaurant.chefId ? 'Restaurante fictício' : 'Curadoria aprovada'} · ${c.city}</div></div></div>
+  <div class="chef-head"><div class="avatar">${c.initial}</div><div><p class="chef-name">${c.name}</p><div class="verified">${id === Demo.restaurant.chefId ? 'Restaurante fictício' : 'Curadoria aprovada'} · ${c.addressCity ? esc(c.addressCity) : c.city}</div></div></div>
   <div class="stat-row"><div><b>${catalog.length}</b><small>receitas</small></div><div><b>${c.stats.alunos}</b><small>alunos</small></div><div><b>${c.stats.avaliacao}</b><small>avaliação</small></div></div>
   <p class="bio">${c.bio}</p>
   <p><a href="#nearby" class="link-inline">Calcular distância do meu endereço</a></p>
@@ -705,7 +705,7 @@ async function checkCep(id){
   if(document.querySelector('#kitSlots [data-pickup].on')) return;
   const r = recipes.find(recipe => recipe.id === id);
   const result = document.getElementById('geoResult');
-  if(!r || !deliveryCoordinatesAvailable || !GEO.coordsOf(r.chef)){
+  if(!r || !deliveryCoordinatesAvailable || !(GEO.isPoint(chefs[r.chef]?.coords) || GEO.coordsOf(r.chef))){
     result.textContent = 'Entrega por endereço indisponível. Escolha retirar no local.';
     return;
   }
@@ -715,7 +715,7 @@ async function checkCep(id){
   try{
     const origin = N.origin?.cep === cep && N.origin.number === number ? N.origin : await GEO.lookup(cep, number);
     if(attempt !== kitLookup || !result.isConnected) return;
-    const distance = GEO.distanceKm(origin.coords, r.chef);
+    const distance = GEO.distanceKm(origin.coords, r.chef, chefs[r.chef].coords);
     const radius = parseFloat(chefs[r.chef].radius);
     const within = distance !== null && distance <= radius;
     result.textContent = origin.label + ' · ' + GEO.kmLabel(distance) + ' em linha reta · ' +
@@ -756,7 +756,7 @@ function renderCheckout(id){
           <button class="tiny-btn" onclick="checkCep('${r.id}')">Verificar raio</button>
         </div>
         <p class="location-note">A busca por CEP e número usa BrasilAPI e Photon. Ao confirmar a entrega simulada, o CEP fica no histórico do pedido.</p>
-        <div id="geoResult" role="status">${deliveryCoordinatesAvailable && GEO.coordsOf(r.chef) ? 'Verifique o endereço para consultar o raio de entrega.' : 'Entrega por endereço indisponível. Escolha retirar no local.'}</div>
+        <div id="geoResult" role="status">${deliveryCoordinatesAvailable && (GEO.isPoint(c.coords) || GEO.coordsOf(r.chef)) ? 'Verifique o endereço para consultar o raio de entrega.' : 'Entrega por endereço indisponível. Escolha retirar no local.'}</div>
         <div id="outOfRangeBox" style="display:none; margin-top:10px; font-size:12px; color:var(--ink-soft)">Você ainda pode <span class="link-inline" onclick="goTo('recipe','${r.id}')">comprar apenas a aula em vídeo</span> ou retirar no estabelecimento.</div>
       </div>
       <h3 style="font-family:'Fraunces',serif;font-size:16px;font-weight:500;margin:0 0 14px">Itens do kit</h3>

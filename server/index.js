@@ -28,6 +28,9 @@ try{
       db.exec("ALTER TABLE " + table + " ADD COLUMN orientacoes TEXT NOT NULL DEFAULT ''");
     }
   }
+  if(!all('PRAGMA table_info(criador_conteudo)').some(column => column.name === 'endereco')){
+    db.exec('ALTER TABLE criador_conteudo ADD COLUMN endereco TEXT');
+  }
   db.exec('COMMIT');
 }catch(e){ db.exec('ROLLBACK'); throw e; }
 
@@ -59,7 +62,8 @@ seed();
 
 const fdate = s => new Date(String(s).replace(' ', 'T') + 'Z').toLocaleDateString('pt-BR');
 const mUser = u => ({ id:u.id, name:u.nome, email:u.email, kind:u.perfil });
-const mCreator = c => c && ({ id:c.id, userId:c.id_usuario, chefId:c.chef_id, tipo:c.tipo_perfil, doc:c.documento_path, raio:c.raio_entrega_km, termo:!!c.termo_sanitario_aceito, status:c.status_validacao });
+const restaurantAddressOf = c => c?.endereco ? JSON.parse(c.endereco) : null;
+const mCreator = c => c && ({ id:c.id, userId:c.id_usuario, chefId:c.chef_id, tipo:c.tipo_perfil, doc:c.documento_path, raio:c.raio_entrega_km, termo:!!c.termo_sanitario_aceito, status:c.status_validacao, address:restaurantAddressOf(c) });
 const RECIPE_SQL = 'SELECT r.*, c.chef_id, k.valor_kit, k.composicao, k.orientacoes FROM receita r JOIN criador_conteudo c ON c.id = r.id_criador LEFT JOIN kit_ingrediente k ON k.id_receita = r.id';
 const mRecipe = r => ({ id:'r' + r.id, chefId:r.chef_id, status: r.status === 'PUBLICADA' ? 'publicada' : 'rascunho', createdAt:fdate(r.criado_em), name:r.titulo, desc:r.descricao, restricao:r.categoria_restricao, categoria:r.categoria, minutes:r.tempo_preparo_min, time:r.tempo_preparo_min + ' min', price:r.preco, kitPrice:r.valor_kit || 0, kitPortions:r.orientacoes ? JSON.parse(r.composicao) : [], kitGuide:r.orientacoes || '', video:r.link_videoaula, img:r.imagem, ingredientes:JSON.parse(r.ingredientes), instrucoes:JSON.parse(r.instrucoes) });
 const mTx = t => ({ id:t.id, userId:t.id_usuario, type:t.tipo, refId:t.ref_id, chefId:t.chef_id, valor:t.valor, metodo:t.metodo, cupom:t.cupom, status:t.status, http:t.http, date:fdate(t.criado_em) });
@@ -175,7 +179,10 @@ route('POST', '/me/delete', (b, p, ctx) => {
 
 route('GET', '/recipes', () => ({
   recipes: all(RECIPE_SQL + " WHERE r.status = 'PUBLICADA' AND c.status_validacao = 'APROVADO' ORDER BY r.id").map(mRecipe).map(({ video, ...recipe }) => ({ ...recipe, hasVideo:!!video })),
-  creators: all("SELECT c.chef_id, c.raio_entrega_km, COALESCE(u.nome, c.nome_publico) nome FROM criador_conteudo c LEFT JOIN usuario u ON u.id = c.id_usuario WHERE c.status_validacao = 'APROVADO'").map(c => ({ chefId:c.chef_id, raio:c.raio_entrega_km, name:c.nome })) }));
+  creators: all("SELECT c.chef_id, c.raio_entrega_km, c.endereco, COALESCE(u.nome, c.nome_publico) nome FROM criador_conteudo c LEFT JOIN usuario u ON u.id = c.id_usuario WHERE c.status_validacao = 'APROVADO'").map(c => {
+    const address = restaurantAddressOf(c);
+    return { chefId:c.chef_id, raio:c.raio_entrega_km, name:c.nome, coords:address?.coords, city:address?.city };
+  }) }));
 route('GET', '/recipes/:id/video', (b, p, ctx) => {
   const u = needUser(ctx), id = p[0];
   if(!/^r[1-9]\d*$/.test(id)) fail(404, 'Receita indisponível.');
@@ -223,7 +230,10 @@ route('POST', '/checkout', (b, p, ctx) => {
     if(!/^r[1-9]\d*$/.test(id)) return null;
     const recipe = one(RECIPE_SQL + " WHERE r.id = ? AND r.status = 'PUBLICADA'", id.slice(1));
     return recipe && mRecipe(recipe);
-  }, id => one("SELECT raio_entrega_km raio FROM criador_conteudo WHERE chef_id = ? AND status_validacao = 'APROVADO'", id), fail, GEO.distanceKm);
+  }, id => {
+    const creator = one("SELECT raio_entrega_km raio, endereco FROM criador_conteudo WHERE chef_id = ? AND status_validacao = 'APROVADO'", id);
+    return creator && { raio:creator.raio, address:restaurantAddressOf(creator) };
+  }, fail, GEO.distanceKm);
   const metodo = b.metodo === 'pix' ? 'pix' : 'cartao';
   const recusado = metodo === 'cartao' && !Checkout.cardApproved(b);
   const result = tx(() => {
@@ -280,6 +290,13 @@ route('PATCH', '/creator', (b, p, ctx) => {
   if(!(r >= 1 && r <= 15)) fail(422, 'O raio de entrega deve ficar entre 1 e 15 km.');
   run('UPDATE criador_conteudo SET raio_entrega_km = ? WHERE id = ?', r, c.id);
   return { creator: mCreator(one('SELECT * FROM criador_conteudo WHERE id = ?', c.id)) };
+});
+route('PATCH', '/creator/address', (b, p, ctx) => {
+  const user = needUser(ctx), creator = creatorOf(user);
+  if(user.perfil !== 'criador' || !creator) fail(403, 'Esta conta não é de criador.');
+  const address = GEO.restaurantAddress(b, fail);
+  run('UPDATE criador_conteudo SET endereco = ? WHERE id = ?', JSON.stringify(address), creator.id);
+  return { creator: mCreator(one('SELECT * FROM criador_conteudo WHERE id = ?', creator.id)) };
 });
 route('PATCH', '/orders/:id', (b, p, ctx) => {
   const c = needApproved(ctx), o = one('SELECT * FROM pedido_kit WHERE id = ? AND chef_id = ?', Number(p[0]), c.chef_id) || fail(404, 'Pedido não encontrado.');
