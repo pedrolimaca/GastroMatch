@@ -10,13 +10,24 @@
   const normalize = value => String(value ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim().toLowerCase();
   const kmLabel = km => new Intl.NumberFormat('pt-BR', {minimumFractionDigits:1, maximumFractionDigits:1}).format(km) + ' km';
 
-  function distanceKm(origin, chefId){
-    const target = coordsOf(chefId);
+  function distanceKm(origin, chefId, restaurantPoint){
+    const target = isPoint(restaurantPoint) ? restaurantPoint : coordsOf(chefId);
     if(!isPoint(origin) || !target) return null;
     const r = x => x * Math.PI / 180;
     const h = Math.sin(r(target[0]-origin[0])/2) ** 2 +
       Math.cos(r(origin[0])) * Math.cos(r(target[0])) * Math.sin(r(target[1]-origin[1])/2) ** 2;
     return 2 * 6371 * Math.asin(Math.sqrt(Math.min(1, h)));
+  }
+
+  function restaurantAddress(value, fail){
+    const { coords, cep, number, label, city } = value || {};
+    if(!isPoint(coords) || typeof cep !== 'string' || !/^\d{8}$/.test(cep) ||
+      typeof number !== 'string' || !/^\d{1,8}[a-z]?$/i.test(number) ||
+      typeof label !== 'string' || !label.trim() || label.length > 250 ||
+      typeof city !== 'string' || !city.trim() || city.length > 120){
+      fail(422, 'Informe um endereço comercial válido com CEP e número.');
+    }
+    return { coords, cep, number, label:label.trim(), city:city.trim() };
   }
 
   async function readJson(url){
@@ -61,9 +72,10 @@
     const point = match?.geometry?.coordinates;
     const coords = [asNumber(point?.[1]), asNumber(point?.[0])];
     if(!isPoint(coords)) throw new Error('O número não foi localizado nesse endereço. Use sua localização ou consulte só pelo CEP.');
-    return { coords, label:[street + ', ' + number, city + ' - ' + state].join(', '), cep, number };
+    return { coords, label:[street + ', ' + number, city + ' - ' + state].join(', '), cep, number,
+      city:[city, state].filter(Boolean).join(', ') };
   }
 
-  root.GEO = { BASE_RADIUS, BASE_NAMES, coordsOf, isPoint, distanceKm, cleanCep, lookup, kmLabel };
+  root.GEO = { BASE_RADIUS, BASE_NAMES, coordsOf, isPoint, distanceKm, cleanCep, lookup, kmLabel, restaurantAddress };
   if(typeof module !== 'undefined') module.exports = root.GEO;
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -154,7 +154,7 @@ const API = (() => {
     const recipes = db.recipes
       .filter(r => r.status === 'publicada' && creators.some(c => c.chefId === r.chefId))
       .map(({ video, ...recipe }) => ({ ...recipe, hasVideo:!!video }));
-    return { recipes, creators:creators.map(c => ({ chefId:c.chefId, raio:c.raio,
+    return { recipes, creators:creators.map(c => ({ chefId:c.chefId, raio:c.raio, coords:c.address?.coords, city:c.address?.city,
       name:(db.users.find(u => u.id === c.userId) || { name:c.nome }).name })) };
   });
   route('GET', '/recipes/:id/video', async (b, p) => {
@@ -254,6 +254,13 @@ const API = (() => {
     const c = needApproved(), r = Number(b.raio);
     if(!(r >= 1 && r <= 15)) fail(422, 'O raio de entrega deve ficar entre 1 e 15 km.');
     c.raio = r; save(); return { creator: c };
+  });
+  route('PATCH', '/creator/address', async b => {
+    const user = needUser(), creator = creatorOf(user);
+    if(user.kind !== 'criador' || !creator) fail(403, 'Esta conta não é de criador.');
+    creator.address = GEO.restaurantAddress(b, fail);
+    save();
+    return { creator };
   });
   route('PATCH', '/orders/:id', async (b, p) => {
     const c = needApproved(), o = db.orders.find(x => String(x.id) === p[0] && x.chefId === c.chefId) || fail(404, 'Pedido não encontrado.');

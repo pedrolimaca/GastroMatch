@@ -80,7 +80,7 @@ Para testar com um perfil já aprovado, entre na demonstração pelo atalho **Re
 ### 3. Acompanhar pedidos e responder dúvidas
 
 - Em **Meu painel → Pedidos de kit**, confira a receita, a modalidade e o status. Use o seletor para atualizar a confirmação e a conclusão do pedido.
-- Em **Entrega**, ajuste o raio de **1 a 15 km** e clique em **Salvar raio**. O painel atual ajusta o raio. A demonstração do Quintal do Vale já tem um ponto de referência cadastrado em Taubaté.
+- Em **Meu painel → Entrega**, informe o CEP e o número do endereço comercial e clique em **Salvar endereço**. O cadastro pendente também permite informar esse endereço. Ajuste o raio de **1 a 15 km** em **Salvar raio**. A distância em linha reta é medida a partir do endereço comercial salvo. [Como a distância é calculada](LOCALIZACAO.md)
 - Em **Comunidade**, responda dúvidas nas receitas do seu próprio catálogo. Em **Visão geral**, acompanhe pedidos, vendas e assinaturas simulados.
 
 ![Painel do restaurante com um pedido de retirada confirmado](imagens-manual/13-painel-pedido.webp)

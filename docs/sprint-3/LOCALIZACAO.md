@@ -11,6 +11,7 @@ Exemplo de teste: o CEP **12020-050**, sem número, retorna um ponto de referên
 
 ## Origem, precisão e dados
 
+- O criador cadastra o CEP e o número do endereço comercial em **Meu painel → Entrega**. As coordenadas desse endereço são usadas no catálogo e no checkout após a aprovação do perfil. Os estabelecimentos de demonstração têm coordenadas de referência.
 - [BrasilAPI CEP v2](https://brasilapi.com.br/docs#tag/CEP-V2) consulta o CEP. Sem número, a distância usa o ponto de referência da rua retornado pelo serviço.
 - [Photon](https://github.com/komoot/photon/blob/master/docs/api-v1.md) consulta a combinação de rua, cidade e número. Quando não há correspondência, o site mostra o erro. A busca não salta para um centro de cidade.
 - A origem da busca fica em memória na aba. Use **Limpar localização** para apagar a origem e as distâncias da tela. A consulta externa usa os dados necessários ao endereço e o recurso de localização do aparelho segue a permissão do navegador.

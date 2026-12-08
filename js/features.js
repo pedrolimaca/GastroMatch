@@ -32,7 +32,11 @@ async function loadCatalog(){
   const d = await API.get('/recipes');
   deliveryCoordinatesAvailable = API.mode() !== 'supabase' || d.deliveryCoordinates === true;
   for(let i = recipes.length - 1; i >= 0; i--) if(recipes[i].custom) recipes.splice(i, 1);
-  d.creators.forEach(c => ensureChef(c.chefId, c.name, c.raio));
+  d.creators.forEach(c => {
+    ensureChef(c.chefId, c.name, c.raio);
+    chefs[c.chefId].coords = c.coords;
+    chefs[c.chefId].addressCity = c.city;
+  });
   d.recipes.forEach(r => recipes.push(toFrontRecipe(r, true)));
   const posts = (await API.get('/posts')).posts;
   communityPosts.length = 0; communityPosts.push(...posts);
@@ -330,12 +334,48 @@ async function loadDashboard(){
   try{ data = await API.get('/dashboard'); }catch(e){ root.innerHTML = fmtErr(e); return; }
   if(!root.isConnected || currentUser !== user) return;
   D = data;
-  currentUser.creator = D.creator; ensureChef(D.creator.chefId, currentUser.name, D.creator.raio);
+  currentUser.creator = D.creator;
+  if(D.creator.status === 'APROVADO') ensureChef(D.creator.chefId, currentUser.name, D.creator.raio);
   window.draftRecipes = D.recipes.map(recipe => toFrontRecipe(recipe)); paintDashboard();
 }
 function profileLinkedInLink(value){
   const link = LinkedIn.normalize(value);
   return link ? `<a class="link-inline" href="${esc(link)}" target="_blank" rel="noopener noreferrer" aria-label="Abrir LinkedIn em nova aba">Abrir LinkedIn</a>` : '';
+}
+function restaurantAddressForm(address){
+  return `<form class="dash-post" onsubmit="saveRestaurantAddress(event)">
+    <h3 class="dash-h3">Endereço do restaurante</h3>
+    <p class="location-note">Informe o endereço comercial para calcular a distância até o cozinheiro. O catálogo exibe a cidade e usa as coordenadas na consulta de entrega.</p>
+    <div class="field"><label for="restaurantCep">CEP do restaurante</label>
+      <input id="restaurantCep" name="cep" inputmode="numeric" maxlength="9" placeholder="00000-000" value="${esc(address?.cep)}" required></div>
+    <div class="field"><label for="restaurantNumber">Número do imóvel</label>
+      <input id="restaurantNumber" name="number" maxlength="9" value="${esc(address?.number)}" required></div>
+    <button class="tiny-btn" type="submit">Salvar endereço</button>
+    <p class="location-note" role="status">${address ? 'Endereço salvo: ' + esc(address.label) : ''}</p>
+  </form>`;
+}
+async function saveRestaurantAddress(event){
+  event.preventDefault();
+  const form = event.currentTarget, button = event.submitter || form.querySelector('button'), user = currentUser;
+  const status = form.querySelector('[role="status"]');
+  const cep = form.elements.cep.value, number = form.elements.number.value.trim();
+  if(!number){ status.textContent = 'Informe o número do imóvel.'; return; }
+  button.disabled = true;
+  status.textContent = 'Buscando endereço comercial…';
+  try{
+    const address = await GEO.lookup(cep, number);
+    if(!form.isConnected || currentUser !== user) return;
+    const { creator } = await API.patch('/creator/address', address);
+    if(currentUser !== user) return;
+    currentUser.creator = creator;
+    if(D?.creator.id === creator.id) D.creator = creator;
+    if(creator.status === 'APROVADO' && chefs[creator.chefId]){
+      chefs[creator.chefId].coords = creator.address.coords;
+      chefs[creator.chefId].addressCity = creator.address.city;
+    }
+    status.textContent = 'Endereço salvo: ' + creator.address.label;
+  }catch(e){ status.textContent = e.message; }
+  finally{ button.disabled = false; }
 }
 
 const pill = (s, label = s) => `<span class="status-pill s-${String(s).toLowerCase()}">${esc(label)}</span>`;
@@ -346,7 +386,7 @@ function paintDashboard(){
   if(c.status !== 'APROVADO'){
     h += `<div class="alert-box">${c.status === 'PENDENTE' ? 'Seu cadastro está em análise pela curadoria. Publicar receitas e cadastrar kits será liberado após a aprovação.' : 'Seu cadastro foi rejeitado pela curadoria.'}</div>
       <div class="rev-cards"><div class="rev-card"><small>LinkedIn</small><b style="font-size:15px">${profileLinkedInLink(c.doc) || 'Sem perfil vinculado'}</b></div><div class="rev-card"><small>termo sanitário</small><b style="font-size:15px">${c.termo ? 'Aceito' : 'Pendente'}</b></div><div class="rev-card"><small>raio de entrega</small><b>${c.raio} km</b></div></div>`;
-    root.innerHTML = h; return;
+    root.innerHTML = h + restaurantAddressForm(c.address); return;
   }
   const tabs = [['visao', 'Visão geral'], ['rec', 'Receitas'], ['ped', 'Pedidos de kit'], ['com', 'Comunidade'], ['ent', 'Entrega']];
   h += `<div class="tabs-bar">${tabs.map(t => `<span class="${dashTab === t[0] ? 'on' : ''}" onclick="dashTab='${t[0]}';paintDashboard()">${t[1]}</span>`).join('')}</div>` + dashTabHtml();
@@ -373,7 +413,7 @@ function dashTabHtml(){
   if(dashTab === 'com'){
     return D.posts.length ? D.posts.map(p => `<div class="dash-post"><b>${esc(p.name)}</b> em <i>${esc(recipeById(p.recipeId).name)}</i> <span class="stars">${'★'.repeat(p.stars)}</span><p>${esc(p.caption)}</p>${p.reply ? `<p class="post-reply">Sua resposta: ${esc(p.reply)}</p>` : `<div style="display:flex;gap:8px"><input id="rp-${p.id}" placeholder="Responder ao cozinheiro" style="flex:1;padding:9px;border:1px solid var(--line);background:var(--paper);color:var(--ink)"><button class="tiny-btn" onclick="replyPost(${p.id})">enviar</button></div>`}</div>`).join('') : '<p class="empty-note">Ainda não há posts nas suas receitas.</p>';
   }
-  return `<div class="dash-post"><div class="field"><label for="raioInput">Raio de entrega dos kits (km, máximo 15)</label><input id="raioInput" type="number" min="1" max="15" value="${c.raio}" style="max-width:160px"></div><div id="raioMsg"></div><button class="auth-submit" style="width:auto;padding:11px 22px" onclick="saveRaio()">Salvar raio</button></div>`;
+  return restaurantAddressForm(c.address) + `<div class="dash-post"><div class="field"><label for="raioInput">Raio de entrega dos kits (km, máximo 15)</label><input id="raioInput" type="number" min="1" max="15" value="${c.raio}" style="max-width:160px"></div><div id="raioMsg"></div><button class="auth-submit" style="width:auto;padding:11px 22px" onclick="saveRaio()">Salvar raio</button></div>`;
 }
 const txTable = list => list.length ? `<div class="table-scroll"><table class="data-table"><tr><th>Data</th><th>Tipo</th><th>Valor</th><th>Método</th></tr>${list.map(t => `<tr><td>${t.date}</td><td>${t.type}</td><td>${money(t.valor)}</td><td>${t.metodo}</td></tr>`).join('')}</table></div>` : '<p class="empty-note">Sem transações ainda.</p>';
 async function dashAct(fn, msg){ try{ await fn(); await loadCatalog(); D = await API.get('/dashboard'); window.draftRecipes = D.recipes.map(recipe => toFrontRecipe(recipe)); if(msg) showToast(msg); if(currentPage === 'dashboard') paintDashboard(); }catch(e){ showToast(e.message); } }
@@ -583,7 +623,7 @@ function nearbyList(){
     ? Object.entries(chefs).filter(([id]) => id === demo.chefId)
     : [[demo.chefId, {...demo, radius:demo.raio + ' km', isShowcase:true}], ...Object.entries(chefs)];
   return entries.map(([id, c]) => ({
-    id, c, distance:GEO.distanceKm(N.origin?.coords, id), radius:parseFloat(c.radius),
+    id, c, distance:GEO.distanceKm(N.origin?.coords, id, c.coords), radius:parseFloat(c.radius),
     count:c.isShowcase ? Demo.recipes.length : recipes.filter(recipe => recipe.chef === id).length
   })).sort((a, b) => (a.distance ?? Infinity) - (b.distance ?? Infinity));
 }
@@ -595,7 +635,7 @@ function nearbyListHtml(){
     const result = distance === null
       ? (N.origin ? '<small>Localização indisponível</small>' : '')
       : `<span>${GEO.kmLabel(distance)}</span><em class="${distance <= radius ? 'in' : 'out'}">${distance <= radius ? 'dentro do raio' : 'fora do raio'}</em>`;
-    return `<a class="near-card" href="${esc(href)}"><div><b>${c.isShowcase ? esc(c.name) : c.name}</b><small>${esc(c.city)} · ${count} receita(s)${c.isShowcase || id === Demo.restaurant.chefId ? ' · demonstração' : ''}</small></div>
+    return `<a class="near-card" href="${esc(href)}"><div><b>${c.isShowcase ? esc(c.name) : c.name}</b><small>${esc(c.addressCity || c.city)} · ${count} receita(s)${c.isShowcase || id === Demo.restaurant.chefId ? ' · demonstração' : ''}</small></div>
     ${result ? `<div class="near-meta">${result}</div>` : ''}</a>`;
   }).join('')}</div>`;
 }

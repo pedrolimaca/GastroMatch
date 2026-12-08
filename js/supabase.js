@@ -174,6 +174,7 @@ const SB = (() => {
 
   route('GET', '/dashboard', () => rpc('gm_dashboard'));
   route('PATCH', '/creator', b => rpc('gm_creator_radius', { p_raio: Number(b.raio) }));
+  route('PATCH', '/creator/address', b => rpc('gm_creator_address', { p_address:b }));
   route('PATCH', '/orders/:id', (b, p) => rpc('gm_order_status', { p_id: Number(p[0]), p_status: b.status }));
 
   route('POST', '/creator/document', b => {

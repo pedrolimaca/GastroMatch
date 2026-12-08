@@ -23,6 +23,8 @@ create table if not exists public.criador_conteudo (
   raio_entrega_km numeric not null default 5 check (raio_entrega_km between 1 and 15)
 );
 
+alter table public.criador_conteudo add column if not exists endereco jsonb;
+
 create table if not exists public.comprovante_criador (
   id_criador bigint primary key references public.criador_conteudo(id) on delete cascade,
   nome text not null,
@@ -213,7 +215,7 @@ create or replace function public.gm_j_creator(c public.criador_conteudo) return
 language sql stable as $$
   select case when c.id is null then null::jsonb else jsonb_build_object(
     'id', c.id, 'userId', c.id_usuario, 'chefId', c.chef_id, 'tipo', c.tipo_perfil, 'doc', c.documento_path,
-    'raio', c.raio_entrega_km, 'termo', c.termo_sanitario_aceito, 'status', c.status_validacao) end
+    'raio', c.raio_entrega_km, 'termo', c.termo_sanitario_aceito, 'status', c.status_validacao, 'address', c.endereco) end
 $$;
 
 create or replace function public.gm_recipe_json(p_id bigint) returns jsonb
@@ -310,12 +312,15 @@ language sql immutable as $$
 $$;
 
 create or replace function public.gm_distance_km(p_origin jsonb, p_chef text) returns numeric
-language plpgsql immutable as $$
+language plpgsql stable set search_path = public as $$
 declare
   a float8[];
-  b float8[] := public.gm_coords(p_chef);
+  b float8[];
   h float8;
 begin
+  select array[(c.endereco->'coords'->>0)::float8, (c.endereco->'coords'->>1)::float8]
+    into b from public.criador_conteudo c where c.chef_id = p_chef and c.endereco is not null;
+  b := coalesce(b, public.gm_coords(p_chef));
   if b is null or jsonb_typeof(p_origin) is distinct from 'array' then return null; end if;
   if jsonb_array_length(p_origin) <> 2 or jsonb_typeof(p_origin->0) <> 'number' or jsonb_typeof(p_origin->1) <> 'number' then return null; end if;
   if abs((p_origin->>0)::numeric) > 90 or abs((p_origin->>1)::numeric) > 180 then return null; end if;
@@ -462,7 +467,7 @@ language sql security definer set search_path = public as $$
                          from public.receita r join public.criador_conteudo c on c.id = r.id_criador
                          where r.status = 'PUBLICADA' and c.status_validacao = 'APROVADO'), '[]'::jsonb),
     'creators', coalesce((select jsonb_agg(jsonb_build_object('chefId', c.chef_id, 'raio', c.raio_entrega_km,
-                                   'name', coalesce(us.nome, c.nome_publico)) order by c.id)
+                                   'name', coalesce(us.nome, c.nome_publico), 'coords', c.endereco->'coords', 'city', c.endereco->'city') order by c.id)
                           from public.criador_conteudo c left join public.usuario us on us.id = c.id_usuario
                           where c.status_validacao = 'APROVADO'), '[]'::jsonb))
 $$;
@@ -773,6 +778,41 @@ begin
   return jsonb_build_object('creator', public.gm_j_creator(c));
 end $$;
 
+create or replace function public.gm_creator_address(p_address jsonb) returns jsonb
+language plpgsql security definer set search_path = public as $$
+declare
+  u public.usuario;
+  c public.criador_conteudo;
+  coords jsonb := p_address->'coords';
+  cep text := coalesce(p_address->>'cep', '');
+  house_number text := coalesce(p_address->>'number', '');
+  label text := btrim(coalesce(p_address->>'label', ''));
+  city text := btrim(coalesce(p_address->>'city', ''));
+  invalid constant text := 'Informe um endereço comercial válido com CEP e número.';
+begin
+  u := public.gm_need_user();
+  if u.perfil <> 'criador' then
+    perform public.gm_fail(403, 'Esta conta não é de criador.');
+  end if;
+  if jsonb_typeof(coords) is distinct from 'array' or cep !~ '^[0-9]{8}$'
+    or house_number !~* '^[0-9]{1,8}[a-z]?$' or length(label) not between 1 and 250 or length(city) not between 1 and 120 then
+    perform public.gm_fail(422, invalid);
+  end if;
+  if jsonb_array_length(coords) <> 2 or jsonb_typeof(coords->0) <> 'number' or jsonb_typeof(coords->1) <> 'number' then
+    perform public.gm_fail(422, invalid);
+  end if;
+  if abs((coords->>0)::numeric) > 90 or abs((coords->>1)::numeric) > 180 then
+    perform public.gm_fail(422, invalid);
+  end if;
+  update public.criador_conteudo
+    set endereco = jsonb_build_object('coords', coords, 'cep', cep, 'number', house_number, 'label', label, 'city', city)
+    where id_usuario = u.id returning * into c;
+  if not found then
+    perform public.gm_fail(403, 'Esta conta não é de criador.');
+  end if;
+  return jsonb_build_object('creator', public.gm_j_creator(c));
+end $$;
+
 create or replace function public.gm_order_status(p_id bigint, p_status text) returns jsonb
 language plpgsql security definer set search_path = public as $$
 declare c public.criador_conteudo; o public.pedido_kit;
@@ -884,7 +924,7 @@ begin
     from pg_proc p join pg_namespace n on n.oid = p.pronamespace
     where n.nspname = 'public' and p.proname like 'gm\_%'
   loop
-    if r.proname in ('gm_delete_account', 'gm_recipe_video', 'gm_creator_document', 'gm_admin_document') then
+    if r.proname in ('gm_delete_account', 'gm_recipe_video', 'gm_creator_document', 'gm_admin_document', 'gm_creator_address') then
       execute format('revoke all on function %s from public, anon, authenticated', r.sig);
       execute format('grant execute on function %s to authenticated', r.sig);
     elsif r.proname = any (api_fns) then
